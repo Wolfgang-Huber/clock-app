@@ -340,12 +340,6 @@ function drawClark(canvas, date, timeZone, palette, lume, night, move, showSecon
   ctx.arc(center, center, radius, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = rgb(ink.marker, night ? 0.85 : 1);
-  ctx.lineWidth = Math.max(1.4, radius * 0.016);
-  ctx.beginPath();
-  ctx.arc(center, center, radius - ctx.lineWidth * 0.35, 0, Math.PI * 2);
-  ctx.stroke();
-
   const dotColor = ink.marker;
   if (ink.glow) {
     ctx.save();
@@ -359,8 +353,8 @@ function drawClark(canvas, date, timeZone, palette, lume, night, move, showSecon
   clarkNumerals(ctx, center, radius, dotColor);
 
   const shadow = { x: radius * 0.012, y: radius * 0.02, blur: radius * 0.018, alpha: night ? 0 : 0.2 };
-  lanceHand(ctx, center, radius, hand.hour, 0.52, 0.042, 0.11, ink.hand, ink.glow, shadow);
-  lanceHand(ctx, center, radius, hand.minute, 0.92, 0.026, 0.13, ink.hand, ink.glow, shadow);
+  lanceHand(ctx, center, radius, hand.hour, 0.55, 0.055, 0.10, ink.hand, ink.glow, shadow);
+  lanceHand(ctx, center, radius, hand.minute, 0.90, 0.040, 0.12, ink.hand, ink.glow, shadow);
   if (showSeconds) {
     clarkSecond(ctx, center, radius, hand.second, ink.second, ink.glow);
   }
@@ -383,16 +377,21 @@ function clarkDots(ctx, center, radius, color) {
 }
 
 function clarkNumerals(ctx, center, radius, color) {
-  const size = radius * 0.195;
+  const family = `"Liberation Serif", "Times New Roman", Times, serif`;
   ctx.fillStyle = rgb(color);
-  ctx.font = `500 ${size}px "Liberation Serif", "Times New Roman", Times, serif`;
   ctx.textAlign = "center";
-  ctx.textBaseline = "bottom";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = `600 ${radius}px ${family}`;
+  const probe = ctx.measureText("H").actualBoundingBoxAscent;
+  const fontSize = probe > 0 ? (0.215 * radius * radius) / probe : radius * 0.30;
+  ctx.font = `600 ${fontSize}px ${family}`;
+  const cap = ctx.measureText("H").actualBoundingBoxAscent || fontSize * 0.72;
+  const baseline = radius * 0.938 - cap;
   for (let hour = 0; hour < 12; hour += 1) {
     ctx.save();
     ctx.translate(center, center);
     ctx.rotate((hour * 30 * Math.PI) / 180);
-    ctx.translate(0, -radius * 0.50);
+    ctx.translate(0, -baseline);
     ctx.fillText(ROMANS[hour], 0, 0);
     ctx.restore();
   }
@@ -418,13 +417,17 @@ function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glo
 }
 
 function lancePath(ctx, length, width, tail) {
+  const blunt = Math.max(width * 0.9, length * 0.08);
   ctx.beginPath();
   ctx.moveTo(0, -length);
-  ctx.quadraticCurveTo(width * 0.16, -length * 0.62, width * 0.5, -length * 0.04);
-  ctx.lineTo(width * 0.26, tail);
-  ctx.lineTo(-width * 0.26, tail);
-  ctx.lineTo(-width * 0.5, -length * 0.04);
-  ctx.quadraticCurveTo(-width * 0.16, -length * 0.62, 0, -length);
+  ctx.lineTo(width * 0.32, -length + blunt);
+  ctx.lineTo(width * 0.48, -length * 0.22);
+  ctx.lineTo(width * 0.50, 0);
+  ctx.lineTo(width * 0.32, tail);
+  ctx.lineTo(-width * 0.32, tail);
+  ctx.lineTo(-width * 0.50, 0);
+  ctx.lineTo(-width * 0.48, -length * 0.22);
+  ctx.lineTo(-width * 0.32, -length + blunt);
   ctx.closePath();
 }
 
