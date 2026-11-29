@@ -1,13 +1,19 @@
 import SwiftUI
 
-/// The Clark University tower clock: matte face, radial serif Romans (IIII at 4),
-/// a ring of diamond minute marks, and flat black lance hands. No bricks, no stone.
-/// Geometry matches the Clark branch of `docs/app.js`.
+/// The Clark University tower clock: matte face, radial Cinzel Romans (IIII at 4),
+/// square minute marks, and flat black hands. No bricks, no stone.
+/// Geometry matches the Clark branch of `docs/app.js`. Lengths are fractions of the dial radius.
 struct ClarkDial: DialStyle {
     static let id = "clark"
     static let displayName = "Clark"
 
     private static let romans = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
+    /// Cinzel Bold cap height is 0.70 em. `numeralWidth` keeps VIII clear of VII and IX.
+    private static let capToEm: CGFloat = 0.70
+    private static let descentToEm: CGFloat = 0.372
+    private static let numeralCap: CGFloat = 0.17
+    private static let numeralCenter: CGFloat = 0.74
+    private static let numeralWidth: CGFloat = 0.84
 
     func drawFace(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
         let frame = ClarkFrame(rect)
@@ -30,9 +36,9 @@ struct ClarkDial: DialStyle {
             var halo = context
             halo.addFilter(.blur(radius: frame.radius * 0.04))
             halo.opacity = 0.9
-            diamonds(in: &halo, frame: frame, color: glow.color)
+            squares(in: &halo, frame: frame, color: glow.color)
         }
-        diamonds(in: &context, frame: frame, color: ink.marker.color)
+        squares(in: &context, frame: frame, color: ink.marker.color)
     }
 
     func drawNumerals(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
@@ -54,19 +60,19 @@ struct ClarkDial: DialStyle {
         let hand = spec.monochrome ? Color.white : ink.hand.color
         let glow = spec.monochrome ? nil : ink.glow
         let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.012, dy: frame.radius * 0.02, blur: frame.radius * 0.018)
-        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.55, width: 0.055, tail: 0.10, color: hand, glow: glow, shadow: shadow)
-        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.90, width: 0.040, tail: 0.12, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.55, width: 0.05, tail: 0.045, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.82, width: 0.04, tail: 0.04, color: hand, glow: glow, shadow: shadow)
         if spec.showSeconds {
             second(in: &context, frame: frame, degrees: spec.angles.second, color: spec.monochrome ? .white : ink.second.color, glow: glow)
         }
         hub(in: &context, frame: frame, color: hand, glow: glow)
     }
 
-    private func diamonds(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
+    private func squares(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         for index in 0..<60 {
             let major = index % 5 == 0
-            let side = frame.radius * (major ? 0.034 : 0.024)
-            let dist = frame.radius * 0.962
+            let side = frame.radius * (major ? 0.03 : 0.022)
+            let dist = frame.radius * 0.95
             let mark = Path(CGRect(x: -side / 2, y: -dist - side / 2, width: side, height: side))
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
@@ -76,17 +82,20 @@ struct ClarkDial: DialStyle {
     }
 
     private func romans(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
-        let size = frame.radius * 0.30
+        let fontSize = frame.radius * Self.numeralCap / Self.capToEm
+        let baseline = frame.radius * (Self.numeralCenter - Self.numeralCap / 2)
+        let lineBottom = baseline - fontSize * Self.descentToEm
         for hour in 0..<12 {
             let resolved = context.resolve(
                 Text(Self.romans[hour])
-                    .font(.system(size: size, weight: .semibold, design: .serif))
+                    .font(.custom("Cinzel-Bold", size: fontSize))
                     .foregroundStyle(color)
             )
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(hour) * 30))
-            spun.translateBy(x: 0, y: -frame.radius * 0.722)
+            spun.translateBy(x: 0, y: -lineBottom)
+            spun.scaleBy(x: Self.numeralWidth, y: 1)
             spun.draw(resolved, at: .zero, anchor: .bottom)
         }
     }
@@ -159,7 +168,7 @@ struct ClarkDial: DialStyle {
     }
 
     private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?) {
-        let hub = frame.radius * 0.026
+        let hub = frame.radius * 0.025
         let rect = CGRect(x: frame.center.x - hub, y: frame.center.y - hub, width: hub * 2, height: hub * 2)
         if let glow {
             var halo = context

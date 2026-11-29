@@ -40,6 +40,26 @@ const LUMES = [
 
 const ROMANS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
+// Fractions of the dial radius. Numeral cap is 0.17, centered at 0.74, so the
+// cap's outer edge is 0.825. Cinzel Bold at that size is wider than the 30°
+// gap between VII and VIII, so the whole run is scaled on x by numeralWidth.
+// That scale is uniform: letter spacing stays even and I, V, X do not stack.
+const CLARK = {
+  markCenter: 0.95,
+  minuteMark: 0.022,
+  hourMark: 0.03,
+  numeralCap: 0.17,
+  numeralCenter: 0.74,
+  numeralWidth: 0.84,
+  hourLength: 0.55,
+  hourWidth: 0.05,
+  minuteLength: 0.82,
+  minuteWidth: 0.04,
+  hubRadius: 0.025,
+  hourTail: 0.045,
+  minuteTail: 0.04
+};
+
 const DEFAULTS = {
   paletteID: "white",
   lumeID: "c3",
@@ -353,8 +373,8 @@ function drawClark(canvas, date, timeZone, palette, lume, night, move, showSecon
   clarkNumerals(ctx, center, radius, dotColor);
 
   const shadow = { x: radius * 0.012, y: radius * 0.02, blur: radius * 0.018, alpha: night ? 0 : 0.2 };
-  lanceHand(ctx, center, radius, hand.hour, 0.55, 0.055, 0.10, ink.hand, ink.glow, shadow);
-  lanceHand(ctx, center, radius, hand.minute, 0.90, 0.040, 0.12, ink.hand, ink.glow, shadow);
+  lanceHand(ctx, center, radius, hand.hour, CLARK.hourLength, CLARK.hourWidth, CLARK.hourTail, ink.hand, ink.glow, shadow);
+  lanceHand(ctx, center, radius, hand.minute, CLARK.minuteLength, CLARK.minuteWidth, CLARK.minuteTail, ink.hand, ink.glow, shadow);
   if (showSeconds) {
     clarkSecond(ctx, center, radius, hand.second, ink.second, ink.glow);
   }
@@ -366,8 +386,8 @@ function clarkDots(ctx, center, radius, color) {
   for (let index = 0; index < 60; index += 1) {
     const major = index % 5 === 0;
     const angle = (index * 6 * Math.PI) / 180;
-    const dist = radius * 0.962;
-    const side = radius * (major ? 0.034 : 0.024);
+    const dist = radius * CLARK.markCenter;
+    const side = radius * (major ? CLARK.hourMark : CLARK.minuteMark);
     ctx.save();
     ctx.translate(center, center);
     ctx.rotate(angle);
@@ -376,25 +396,130 @@ function clarkDots(ctx, center, radius, color) {
   }
 }
 
+function clarkMeasure(ctx, radius) {
+  const probe = 1000;
+  ctx.font = `700 ${probe}px Cinzel`;
+  ctx.letterSpacing = "0px";
+  const probeCap = ctx.measureText("H").actualBoundingBoxAscent;
+  const fontSize = probeCap > 0 ? (CLARK.numeralCap * radius * probe) / probeCap : radius * 0.243;
+  ctx.font = `700 ${fontSize}px Cinzel`;
+  const cap = ctx.measureText("H").actualBoundingBoxAscent;
+  const baseline = radius * CLARK.numeralCenter - cap / 2;
+  const numerals = ROMANS.map((label) => ({ label, width: ctx.measureText(label).width }));
+  return { fontSize, cap, baseline, numerals };
+}
+
 function clarkNumerals(ctx, center, radius, color) {
-  const family = `"Liberation Serif", "Times New Roman", Times, serif`;
+  const measured = clarkMeasure(ctx, radius);
   ctx.fillStyle = rgb(color);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  ctx.font = `600 ${radius}px ${family}`;
-  const probe = ctx.measureText("H").actualBoundingBoxAscent;
-  const fontSize = probe > 0 ? (0.215 * radius * radius) / probe : radius * 0.30;
-  ctx.font = `600 ${fontSize}px ${family}`;
-  const cap = ctx.measureText("H").actualBoundingBoxAscent || fontSize * 0.72;
-  const baseline = radius * 0.938 - cap;
+  ctx.letterSpacing = "0px";
+  ctx.font = `700 ${measured.fontSize}px Cinzel`;
   for (let hour = 0; hour < 12; hour += 1) {
     ctx.save();
     ctx.translate(center, center);
     ctx.rotate((hour * 30 * Math.PI) / 180);
-    ctx.translate(0, -baseline);
+    ctx.translate(0, -measured.baseline);
+    ctx.scale(CLARK.numeralWidth, 1);
     ctx.fillText(ROMANS[hour], 0, 0);
     ctx.restore();
   }
+}
+
+function clarkRectCorners(rc, halfW, halfH, degrees) {
+  const theta = (degrees * Math.PI) / 180;
+  const ox = Math.sin(theta);
+  const oy = -Math.cos(theta);
+  const tx = Math.cos(theta);
+  const ty = Math.sin(theta);
+  const cx = rc * ox;
+  const cy = rc * oy;
+  return [
+    [-halfW, -halfH],
+    [halfW, -halfH],
+    [halfW, halfH],
+    [-halfW, halfH]
+  ].map(([sx, sy]) => [cx + sx * tx + sy * ox, cy + sx * ty + sy * oy]);
+}
+
+function clarkPolygonsIntersect(a, b) {
+  const axes = [...clarkEdgeAxes(a), ...clarkEdgeAxes(b)];
+  return axes.every((axis) => {
+    const [a1, a2] = clarkProject(a, axis);
+    const [b1, b2] = clarkProject(b, axis);
+    return a2 > b1 && b2 > a1;
+  });
+}
+
+function clarkEdgeAxes(points) {
+  const axes = [];
+  for (let index = 0; index < points.length; index += 1) {
+    const [x1, y1] = points[index];
+    const [x2, y2] = points[(index + 1) % points.length];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const length = Math.hypot(dx, dy) || 1;
+    axes.push([-dy / length, dx / length]);
+  }
+  return axes;
+}
+
+function clarkProject(points, axis) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const [x, y] of points) {
+    const value = x * axis[0] + y * axis[1];
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  return [min, max];
+}
+
+function clarkGeometryReport(radius = 1000) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const measured = clarkMeasure(ctx, radius);
+  const markInner = radius * (CLARK.markCenter - CLARK.hourMark / 2);
+  const boxes = measured.numerals.map((numeral, hour) => {
+    const width = numeral.width * CLARK.numeralWidth;
+    const corners = clarkRectCorners(radius * CLARK.numeralCenter, width / 2, measured.cap / 2, hour * 30);
+    const outer = Math.max(...corners.map(([x, y]) => Math.hypot(x, y)));
+    const letters = [...numeral.label].map((glyph) => ctx.measureText(glyph).width);
+    const letterSum = letters.reduce((sum, value) => sum + value, 0);
+    return {
+      label: numeral.label,
+      width,
+      outer,
+      corners,
+      letterRatio: numeral.width / letterSum,
+      minLetter: Math.min(...letters)
+    };
+  });
+  const overlaps = [];
+  for (let index = 0; index < boxes.length; index += 1) {
+    const next = (index + 1) % boxes.length;
+    if (clarkPolygonsIntersect(boxes[index].corners, boxes[next].corners)) {
+      overlaps.push([boxes[index].label, boxes[next].label]);
+    }
+  }
+  const ringHits = boxes.filter((box) => box.outer >= markInner).map((box) => box.label);
+  const cramped = boxes.filter((box) => box.letterRatio < 0.92 || box.minLetter <= 0).map((box) => box.label);
+  const capRatio = measured.cap / radius;
+  const outerEdge = (measured.baseline + measured.cap) / radius;
+  return {
+    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && capRatio > 0.16 && capRatio < 0.18,
+    cap: capRatio,
+    center: CLARK.numeralCenter,
+    outerEdge,
+    markCenter: CLARK.markCenter,
+    markInner: markInner / radius,
+    maxCorner: Math.max(...boxes.map((box) => box.outer)) / radius,
+    overlaps,
+    ringHits,
+    cramped,
+    widths: boxes.map((box) => ({ label: box.label, width: box.width / radius, letterRatio: box.letterRatio }))
+  };
 }
 
 function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glow, shadow) {
@@ -450,7 +575,7 @@ function clarkSecond(ctx, center, radius, degrees, color, glow) {
 }
 
 function clarkHub(ctx, center, radius, color, glow) {
-  const hub = radius * 0.026;
+  const hub = radius * CLARK.hubRadius;
   if (glow) {
     ctx.save();
     ctx.shadowColor = rgb(glow);
@@ -1160,7 +1285,15 @@ stage.setAttribute("role", "button");
 bind();
 showHint();
 requestWakeLock();
-requestAnimationFrame(frame);
+
+const clarkFontReady = new FontFace("Cinzel", "url(fonts/Cinzel-Bold.ttf)", { weight: "700", style: "normal" })
+  .load()
+  .then((face) => {
+    document.fonts.add(face);
+  })
+  .catch(() => {});
+
+clarkFontReady.then(() => requestAnimationFrame(frame));
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
