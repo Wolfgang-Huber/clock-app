@@ -1,5 +1,7 @@
 # Clock App
 
+Open the web clock on an iPhone at [https://wolfgang-huber.github.io/clock-app/](https://wolfgang-huber.github.io/clock-app/) after GitHub Pages is set to serve the `main` branch from `/docs`. Add it to the Home Screen for a fullscreen standalone clock. The page is `docs/index.html`.
+
 A quiet analog clock for iPhone and iPad. The dial is **Meridian**: an enamel face, radial hour batons with a longer index at noon, leaf-shaped hands, and a hollow counterweight on the second hand. Day colors are enamels. Night is a separate lume pigment, not a recolor of the enamel.
 
 There is no account, no ads, and no tracking. Settings stay on the device. The placeholder name is **Clock App**; change it before you ship (see below).

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#D5C6B0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Clock">
+  <title>Clock App</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main id="stage">
+    <div id="clocks"></div>
+    <p id="hint" hidden>Tap the dial for settings</p>
+  </main>
+
+  <div id="sheet" hidden>
+    <button class="backdrop" type="button" aria-label="Close settings"></button>
+    <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="grabber" aria-hidden="true"></div>
+      <header class="sheet-head">
+        <h1 id="sheet-title">Settings</h1>
+        <button type="button" class="done" id="done">Done</button>
+      </header>
+      <div class="sheet-body" id="sheet-body">
+        <section>
+          <h2>Edition</h2>
+          <div class="card">
+            <div class="choice selected">
+              <div>
+                <strong>Meridian</strong>
+                <p>Leaf hands, a long noon index, and a fine minute track.</p>
+              </div>
+              <span class="check" aria-hidden="true">✓</span>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Dial</h2>
+          <div class="card">
+            <strong id="palette-name">Porcelain</strong>
+            <p class="note">Enamel, markers, and hands recolor together.</p>
+            <div class="swatches" id="palettes"></div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Night</h2>
+          <div class="card">
+            <div class="segment" role="radiogroup" aria-label="Appearance">
+              <button type="button" data-appearance="system">System</button>
+              <button type="button" data-appearance="solar">Sunset</button>
+              <button type="button" data-appearance="schedule">Schedule</button>
+            </div>
+            <p class="note" id="appearance-note"></p>
+            <div id="solar-box" hidden>
+              <p id="solar-status"></p>
+              <button type="button" class="bordered" id="locate">Use My Location</button>
+            </div>
+            <div id="schedule-box" hidden>
+              <label>Night begins <input type="time" id="night-start"></label>
+              <label>Night ends <input type="time" id="night-end"></label>
+            </div>
+            <strong id="lume-name">C3 Green</strong>
+            <p class="note">One pigment for the whole dial, the way lume is mixed.</p>
+            <div class="swatches" id="lumes"></div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Seconds</h2>
+          <div class="card" id="movements"></div>
+        </section>
+
+        <section>
+          <h2>Dual time</h2>
+          <div class="card">
+            <label class="toggle"><span><strong>Second clock</strong><small>Side by side on a wide or landscape screen. Portrait stacks a smaller dial.</small></span><input type="checkbox" id="dual"></label>
+            <label class="toggle"><span><strong>Only in landscape</strong><small>Portrait keeps a single dial, even on a tablet.</small></span><input type="checkbox" id="only-landscape"></label>
+            <button type="button" class="city-row" id="city-open">
+              <span><strong id="city-name">London</strong><small id="city-detail"></small></span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+        </section>
+
+        <section>
+          <h2>Display</h2>
+          <div class="card">
+            <label class="toggle"><span><strong>Dial shuffle</strong><small>A new enamel and lume each time this page opens.</small></span><input type="checkbox" id="shuffle"></label>
+            <label class="toggle"><span><strong>Burn-in protection</strong><small>The dial drifts a few pixels so a still image does not mark the screen.</small></span><input type="checkbox" id="burn"></label>
+            <label class="toggle"><span><strong>Ticking sound</strong><small id="sound-note">A soft tick. The mute switch still wins.</small></span><input type="checkbox" id="sound"></label>
+            <p class="note">The screen stays awake while Clock App is open, when the phone allows it.</p>
+          </div>
+        </section>
+
+        <p class="footer">
+          <strong>Clock App</strong><br>
+          Time stays on this device. No account, no ads, no tracking.<br>
+          On iPhone, share this page and choose Add to Home Screen.
+        </p>
+      </div>
+
+      <div class="sheet-body" id="city-picker" hidden>
+        <header class="picker-head">
+          <button type="button" id="city-back">Back</button>
+          <h2>Cities</h2>
+        </header>
+        <input id="city-search" type="search" placeholder="City or country" enterkeyhint="search" autocomplete="off">
+        <div id="city-results"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="cities.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
