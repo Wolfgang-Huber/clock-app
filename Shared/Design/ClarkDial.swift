@@ -60,25 +60,20 @@ struct ClarkDial: DialStyle {
         let hand = spec.monochrome ? Color.white : ink.hand.color
         let glow = spec.monochrome ? nil : ink.glow
         let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.012, dy: frame.radius * 0.02, blur: frame.radius * 0.018)
-        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.50, width: 0.105, tail: 0.17, color: hand, glow: glow, shadow: shadow)
-        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.76, width: 0.078, tail: 0.19, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.52, width: 0.042, tail: 0.11, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.92, width: 0.026, tail: 0.13, color: hand, glow: glow, shadow: shadow)
         if spec.showSeconds {
             second(in: &context, frame: frame, degrees: spec.angles.second, color: spec.monochrome ? .white : ink.second.color, glow: glow)
         }
-        hub(in: &context, frame: frame, color: hand, glow: glow, monochrome: spec.monochrome)
+        hub(in: &context, frame: frame, color: hand, glow: glow)
     }
 
     private func diamonds(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         for index in 0..<60 {
             let major = index % 5 == 0
-            let dot = frame.radius * (major ? 0.014 : 0.0062)
-            let dist = frame.radius * 0.908
-            var mark = Path()
-            mark.move(to: CGPoint(x: 0, y: -dist - dot))
-            mark.addLine(to: CGPoint(x: dot * 0.82, y: -dist))
-            mark.addLine(to: CGPoint(x: 0, y: -dist + dot))
-            mark.addLine(to: CGPoint(x: -dot * 0.82, y: -dist))
-            mark.closeSubpath()
+            let side = frame.radius * (major ? 0.034 : 0.024)
+            let dist = frame.radius * 0.962
+            let mark = Path(CGRect(x: -side / 2, y: -dist - side / 2, width: side, height: side))
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(index) * 6))
@@ -87,17 +82,17 @@ struct ClarkDial: DialStyle {
     }
 
     private func romans(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
-        let size = frame.radius * 0.23
+        let size = frame.radius * 0.195
         for hour in 0..<12 {
             let resolved = context.resolve(
                 Text(Self.romans[hour])
-                    .font(.system(size: size, weight: .bold, design: .serif))
+                    .font(.system(size: size, weight: .medium, design: .serif))
                     .foregroundStyle(color)
             )
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(hour) * 30))
-            spun.translateBy(x: 0, y: -frame.radius * 0.62)
+            spun.translateBy(x: 0, y: -frame.radius * 0.50)
             spun.draw(resolved, at: .zero, anchor: .bottom)
         }
     }
@@ -137,15 +132,13 @@ struct ClarkDial: DialStyle {
     }
 
     private func lancePath(length: CGFloat, width: CGFloat, tail: CGFloat) -> Path {
-        let chamfer = width * 0.22
         var path = Path()
         path.move(to: CGPoint(x: 0, y: -length))
-        path.addLine(to: CGPoint(x: width * 0.5, y: -length + chamfer))
-        path.addLine(to: CGPoint(x: width * 0.5, y: tail * 0.12))
-        path.addLine(to: CGPoint(x: width * 0.34, y: tail))
-        path.addLine(to: CGPoint(x: -width * 0.34, y: tail))
-        path.addLine(to: CGPoint(x: -width * 0.5, y: tail * 0.12))
-        path.addLine(to: CGPoint(x: -width * 0.5, y: -length + chamfer))
+        path.addQuadCurve(to: CGPoint(x: width * 0.5, y: -length * 0.04), control: CGPoint(x: width * 0.16, y: -length * 0.62))
+        path.addLine(to: CGPoint(x: width * 0.26, y: tail))
+        path.addLine(to: CGPoint(x: -width * 0.26, y: tail))
+        path.addLine(to: CGPoint(x: -width * 0.5, y: -length * 0.04))
+        path.addQuadCurve(to: CGPoint(x: 0, y: -length), control: CGPoint(x: -width * 0.16, y: -length * 0.62))
         path.closeSubpath()
         return path
     }
@@ -167,8 +160,8 @@ struct ClarkDial: DialStyle {
         sharp.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: max(0.8, frame.radius * 0.008), lineCap: .round))
     }
 
-    private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?, monochrome: Bool) {
-        let hub = frame.radius * 0.038
+    private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?) {
+        let hub = frame.radius * 0.026
         let rect = CGRect(x: frame.center.x - hub, y: frame.center.y - hub, width: hub * 2, height: hub * 2)
         if let glow {
             var halo = context
@@ -176,11 +169,6 @@ struct ClarkDial: DialStyle {
             halo.fill(Path(ellipseIn: rect), with: .color(glow.color))
         }
         context.fill(Path(ellipseIn: rect), with: .color(color))
-        if !monochrome {
-            let pin = hub * 0.28
-            let pinRect = CGRect(x: frame.center.x - pin, y: frame.center.y - pin, width: pin * 2, height: pin * 2)
-            context.fill(Path(ellipseIn: pinRect), with: .color(Color(red: 0.54, green: 0.44, blue: 0.27)))
-        }
     }
 }
 

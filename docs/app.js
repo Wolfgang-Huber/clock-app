@@ -359,8 +359,8 @@ function drawClark(canvas, date, timeZone, palette, lume, night, move, showSecon
   clarkNumerals(ctx, center, radius, dotColor);
 
   const shadow = { x: radius * 0.012, y: radius * 0.02, blur: radius * 0.018, alpha: night ? 0 : 0.2 };
-  lanceHand(ctx, center, radius, hand.hour, 0.50, 0.105, 0.17, ink.hand, ink.glow, shadow);
-  lanceHand(ctx, center, radius, hand.minute, 0.76, 0.078, 0.19, ink.hand, ink.glow, shadow);
+  lanceHand(ctx, center, radius, hand.hour, 0.52, 0.042, 0.11, ink.hand, ink.glow, shadow);
+  lanceHand(ctx, center, radius, hand.minute, 0.92, 0.026, 0.13, ink.hand, ink.glow, shadow);
   if (showSeconds) {
     clarkSecond(ctx, center, radius, hand.second, ink.second, ink.glow);
   }
@@ -372,39 +372,27 @@ function clarkDots(ctx, center, radius, color) {
   for (let index = 0; index < 60; index += 1) {
     const major = index % 5 === 0;
     const angle = (index * 6 * Math.PI) / 180;
-    const dist = radius * 0.908;
-    const dot = radius * (major ? 0.014 : 0.0062);
-    const x = center + Math.sin(angle) * dist;
-    const y = center - Math.cos(angle) * dist;
+    const dist = radius * 0.962;
+    const side = radius * (major ? 0.034 : 0.024);
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(center, center);
     ctx.rotate(angle);
-    ctx.beginPath();
-    ctx.moveTo(0, -dot);
-    ctx.lineTo(dot * 0.82, 0);
-    ctx.lineTo(0, dot);
-    ctx.lineTo(-dot * 0.82, 0);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillRect(-side / 2, -dist - side / 2, side, side);
     ctx.restore();
   }
 }
 
 function clarkNumerals(ctx, center, radius, color) {
-  const size = radius * 0.23;
+  const size = radius * 0.195;
   ctx.fillStyle = rgb(color);
-  ctx.strokeStyle = rgb(color);
-  ctx.lineWidth = size * 0.045;
-  ctx.lineJoin = "round";
-  ctx.font = `700 ${size}px "Liberation Serif", "Times New Roman", Times, serif`;
+  ctx.font = `500 ${size}px "Liberation Serif", "Times New Roman", Times, serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
   for (let hour = 0; hour < 12; hour += 1) {
     ctx.save();
     ctx.translate(center, center);
     ctx.rotate((hour * 30 * Math.PI) / 180);
-    ctx.translate(0, -radius * 0.62);
-    ctx.strokeText(ROMANS[hour], 0, 0);
+    ctx.translate(0, -radius * 0.50);
     ctx.fillText(ROMANS[hour], 0, 0);
     ctx.restore();
   }
@@ -430,15 +418,13 @@ function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glo
 }
 
 function lancePath(ctx, length, width, tail) {
-  const chamfer = width * 0.22;
   ctx.beginPath();
   ctx.moveTo(0, -length);
-  ctx.lineTo(width * 0.5, -length + chamfer);
-  ctx.lineTo(width * 0.5, tail * 0.12);
-  ctx.lineTo(width * 0.34, tail);
-  ctx.lineTo(-width * 0.34, tail);
-  ctx.lineTo(-width * 0.5, tail * 0.12);
-  ctx.lineTo(-width * 0.5, -length + chamfer);
+  ctx.quadraticCurveTo(width * 0.16, -length * 0.62, width * 0.5, -length * 0.04);
+  ctx.lineTo(width * 0.26, tail);
+  ctx.lineTo(-width * 0.26, tail);
+  ctx.lineTo(-width * 0.5, -length * 0.04);
+  ctx.quadraticCurveTo(-width * 0.16, -length * 0.62, 0, -length);
   ctx.closePath();
 }
 
@@ -461,7 +447,7 @@ function clarkSecond(ctx, center, radius, degrees, color, glow) {
 }
 
 function clarkHub(ctx, center, radius, color, glow) {
-  const hub = radius * 0.038;
+  const hub = radius * 0.026;
   if (glow) {
     ctx.save();
     ctx.shadowColor = rgb(glow);
@@ -475,10 +461,6 @@ function clarkHub(ctx, center, radius, color, glow) {
   ctx.fillStyle = rgb(color);
   ctx.beginPath();
   ctx.arc(center, center, hub, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = rgb(hex("8A7044"));
-  ctx.beginPath();
-  ctx.arc(center, center, hub * 0.28, 0, Math.PI * 2);
   ctx.fill();
 }
 
