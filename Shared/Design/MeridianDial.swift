@@ -117,7 +117,9 @@ struct MeridianDial: DialStyle {
             color: ink.hand,
             glow: ink.glow
         )
-        paintSecond(in: &layer, frame: frame, angle: spec.angles.second, color: ink.second, glow: ink.glow)
+        if spec.showSeconds {
+            paintSecond(in: &layer, frame: frame, angle: spec.angles.second, color: ink.second, glow: ink.glow)
+        }
         paintCap(in: &layer, frame: frame, color: ink.hand, pin: spec.isNight ? RGB(hex: 0x101010) : ink.dial, glow: ink.glow)
     }
 

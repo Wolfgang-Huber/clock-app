@@ -3,11 +3,13 @@ import XCTest
 
 final class ClockLogicTests: XCTestCase {
     func testPaletteAndLumeCounts() {
-        XCTAssertEqual(DialPalette.all.count, 18)
+        XCTAssertEqual(DialPalette.all.count, 19)
         XCTAssertEqual(LumeColor.all.count, 14)
         XCTAssertGreaterThanOrEqual(CityCatalog.cities.count, 140)
-        XCTAssertEqual(DialStyleRegistry.editions.count, 1)
-        XCTAssertEqual(MeridianDial.id, "meridian")
+        XCTAssertEqual(DialStyleRegistry.editions.map(\.id), ["clark", "meridian"])
+        XCTAssertEqual(ClockSettings.preset.styleID, ClarkDial.id)
+        XCTAssertEqual(ClockSettings.preset.paletteID, "white")
+        XCTAssertFalse(ClockSettings.preset.showSeconds)
     }
 
     func testPaletteContrast() {

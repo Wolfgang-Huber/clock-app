@@ -11,6 +11,7 @@ struct ClockSettings: Codable, Equatable, Sendable {
     var movement: SecondMovement
     var tickSound: Bool
     var tickHaptics: Bool
+    var showSeconds: Bool
     var dualEnabled: Bool
     var dualCityID: String
     var dualOnlyLandscape: Bool
@@ -25,15 +26,16 @@ struct ClockSettings: Codable, Equatable, Sendable {
     var shuffledStyleID: String?
 
     static let preset = ClockSettings(
-        paletteID: "porcelain",
+        paletteID: "white",
         lumeID: "c3",
-        styleID: MeridianDial.id,
+        styleID: ClarkDial.id,
         appearance: .system,
         nightStartMinutes: 22 * 60,
         nightEndMinutes: 6 * 60 + 30,
         movement: .mechanical,
         tickSound: false,
         tickHaptics: false,
+        showSeconds: false,
         dualEnabled: false,
         dualCityID: "london",
         dualOnlyLandscape: false,
@@ -119,6 +121,7 @@ struct ClockSettings: Codable, Equatable, Sendable {
         movement: SecondMovement,
         tickSound: Bool,
         tickHaptics: Bool,
+        showSeconds: Bool,
         dualEnabled: Bool,
         dualCityID: String,
         dualOnlyLandscape: Bool,
@@ -141,6 +144,7 @@ struct ClockSettings: Codable, Equatable, Sendable {
         self.movement = movement
         self.tickSound = tickSound
         self.tickHaptics = tickHaptics
+        self.showSeconds = showSeconds
         self.dualEnabled = dualEnabled
         self.dualCityID = dualCityID
         self.dualOnlyLandscape = dualOnlyLandscape
@@ -166,6 +170,7 @@ struct ClockSettings: Codable, Equatable, Sendable {
         try container.encode(movement, forKey: .movement)
         try container.encode(tickSound, forKey: .tickSound)
         try container.encode(tickHaptics, forKey: .tickHaptics)
+        try container.encode(showSeconds, forKey: .showSeconds)
         try container.encode(dualEnabled, forKey: .dualEnabled)
         try container.encode(dualCityID, forKey: .dualCityID)
         try container.encode(dualOnlyLandscape, forKey: .dualOnlyLandscape)
@@ -183,7 +188,7 @@ struct ClockSettings: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case paletteID, lumeID, styleID, appearance
         case nightStartMinutes, nightEndMinutes, movement
-        case tickSound, tickHaptics
+        case tickSound, tickHaptics, showSeconds
         case dualEnabled, dualCityID, dualOnlyLandscape
         case shuffle, burnInProtection, worldCityIDs
         case latitude, longitude, placeName
@@ -202,6 +207,7 @@ struct ClockSettings: Codable, Equatable, Sendable {
         movement = try container.decodeIfPresent(SecondMovement.self, forKey: .movement) ?? fallback.movement
         tickSound = try container.decodeIfPresent(Bool.self, forKey: .tickSound) ?? fallback.tickSound
         tickHaptics = try container.decodeIfPresent(Bool.self, forKey: .tickHaptics) ?? fallback.tickHaptics
+        showSeconds = try container.decodeIfPresent(Bool.self, forKey: .showSeconds) ?? false
         dualEnabled = try container.decodeIfPresent(Bool.self, forKey: .dualEnabled) ?? fallback.dualEnabled
         dualCityID = try container.decodeIfPresent(String.self, forKey: .dualCityID) ?? fallback.dualCityID
         dualOnlyLandscape = try container.decodeIfPresent(Bool.self, forKey: .dualOnlyLandscape) ?? fallback.dualOnlyLandscape

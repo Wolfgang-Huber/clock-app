@@ -75,6 +75,19 @@ final class SettingsStore {
         }
     }
 
+    func setShowSeconds(_ enabled: Bool) {
+        update {
+            $0.showSeconds = enabled
+            if !enabled {
+                $0.tickSound = false
+                $0.tickHaptics = false
+            }
+        }
+        if !enabled {
+            TickFeedback.shared.stop()
+        }
+    }
+
     func setTickSound(_ enabled: Bool) {
         update { $0.tickSound = enabled }
         if !enabled {

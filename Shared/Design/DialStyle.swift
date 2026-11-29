@@ -20,6 +20,7 @@ struct DialSpec: Sendable {
     var detail: DialDetail
     var angles: HandAngles
     var day: Int
+    var showSeconds: Bool
 }
 
 /// Colors a style paints with. Night replaces the pigment with one lume, the way a real watch does.
@@ -106,6 +107,11 @@ enum DialStyleRegistry {
 
     static let editions: [Edition] = [
         Edition(
+            id: ClarkDial.id,
+            name: ClarkDial.displayName,
+            blurb: "The university clock: white face, radial Romans, dotted minute ring."
+        ),
+        Edition(
             id: MeridianDial.id,
             name: MeridianDial.displayName,
             blurb: "Leaf hands, a long noon index, and a fine minute track."
@@ -113,12 +119,11 @@ enum DialStyleRegistry {
     ]
 
     static func draw(styleID: String, in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
-        // New editions get a case here. Do not model them as palettes.
         switch styleID {
         case MeridianDial.id:
             MeridianDial().draw(in: &context, rect: rect, spec: spec)
         default:
-            MeridianDial().draw(in: &context, rect: rect, spec: spec)
+            ClarkDial().draw(in: &context, rect: rect, spec: spec)
         }
     }
 }

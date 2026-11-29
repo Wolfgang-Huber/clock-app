@@ -1,5 +1,6 @@
 /* Meridian clock. Geometry matches the iOS dial. No dependencies. */
 const PALETTES = [
+  { id: "white", name: "White", dial: "F4F4F2", edge: "E4E4E1", case: "E6E3DC", marker: "1A1A1A", hand: "161616", second: "2A2A2A", text: "1A1A1A", accent: "111111" },
   { id: "porcelain", name: "Porcelain", dial: "F4EFE6", edge: "E3D8C6", case: "D5C6B0", marker: "2C2824", hand: "1E3348", second: "A33B32", text: "3A342C", accent: "A07D45" },
   { id: "ivory", name: "Ivory", dial: "F7F5EE", edge: "E6E1D4", case: "D9D3C4", marker: "1C1C1C", hand: "222222", second: "8E2F2F", text: "2A2A2A", accent: "8E8A82" },
   { id: "arctic", name: "Arctic", dial: "F3F6F8", edge: "D5E0E6", case: "C3D0D8", marker: "1A2830", hand: "1A2830", second: "C2453A", text: "24343C", accent: "6E8C9A" },
@@ -37,9 +38,13 @@ const LUMES = [
   { id: "champagne", name: "Champagne", core: hex("FBF4E4"), glow: hex("F0D9A8") }
 ];
 
+const ROMANS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+
 const DEFAULTS = {
-  paletteID: "porcelain",
+  paletteID: "white",
   lumeID: "c3",
+  styleID: "clark",
+  showSeconds: false,
   appearance: "system",
   nightStart: "22:00",
   nightEnd: "06:30",
@@ -129,6 +134,8 @@ function loadSettings() {
     const next = { ...DEFAULTS, ...(saved || {}) };
     if (!PALETTES.some((item) => item.id === next.paletteID)) next.paletteID = DEFAULTS.paletteID;
     if (!LUMES.some((item) => item.id === next.lumeID)) next.lumeID = DEFAULTS.lumeID;
+    if (next.styleID !== "clark" && next.styleID !== "meridian") next.styleID = "clark";
+    if (typeof next.showSeconds !== "boolean") next.showSeconds = false;
     if (!CITIES.some((city) => city.id === next.dualCityID)) next.dualCityID = DEFAULTS.dualCityID;
     return next;
   } catch {
@@ -308,15 +315,189 @@ function detailFor(diameter) {
   return "minimal";
 }
 
-function drawDial(canvas, date, timeZone, palette, lume, night, move) {
+function drawDial(canvas, date, timeZone, palette, lume, night, move, styleID, showSeconds) {
+  if (styleID === "meridian") {
+    drawMeridian(canvas, date, timeZone, palette, lume, night, move, showSeconds);
+  } else {
+    drawClark(canvas, date, timeZone, palette, lume, night, move, showSeconds);
+  }
+}
+
+function drawClark(canvas, date, timeZone, palette, lume, night, move, showSeconds) {
+  const css = prepareCanvas(canvas);
+  if (!css) return;
+  const ctx = canvas.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const radius = css * 0.5 * 0.975;
+  const center = css / 2;
+  const ink = inkFor(palette, lume, night);
+  const hand = angles(date, timeZone, move);
+
+  ctx.clearRect(0, 0, css, css);
+  ctx.fillStyle = rgb(ink.dial);
+  ctx.beginPath();
+  ctx.arc(center, center, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = rgb(ink.marker, night ? 0.85 : 1);
+  ctx.lineWidth = Math.max(1.4, radius * 0.016);
+  ctx.beginPath();
+  ctx.arc(center, center, radius - ctx.lineWidth * 0.35, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const dotColor = ink.marker;
+  if (ink.glow) {
+    ctx.save();
+    ctx.shadowColor = rgb(ink.glow);
+    ctx.shadowBlur = radius * 0.045;
+    clarkDots(ctx, center, radius, dotColor);
+    clarkNumerals(ctx, center, radius, dotColor);
+    ctx.restore();
+  }
+  clarkDots(ctx, center, radius, dotColor);
+  clarkNumerals(ctx, center, radius, dotColor);
+
+  const shadow = { x: radius * 0.012, y: radius * 0.02, blur: radius * 0.018, alpha: night ? 0 : 0.2 };
+  lanceHand(ctx, center, radius, hand.hour, 0.50, 0.105, 0.17, ink.hand, ink.glow, shadow);
+  lanceHand(ctx, center, radius, hand.minute, 0.76, 0.078, 0.19, ink.hand, ink.glow, shadow);
+  if (showSeconds) {
+    clarkSecond(ctx, center, radius, hand.second, ink.second, ink.glow);
+  }
+  clarkHub(ctx, center, radius, ink.hand, ink.glow);
+}
+
+function clarkDots(ctx, center, radius, color) {
+  ctx.fillStyle = rgb(color);
+  for (let index = 0; index < 60; index += 1) {
+    const major = index % 5 === 0;
+    const angle = (index * 6 * Math.PI) / 180;
+    const dist = radius * 0.908;
+    const dot = radius * (major ? 0.014 : 0.0062);
+    const x = center + Math.sin(angle) * dist;
+    const y = center - Math.cos(angle) * dist;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, -dot);
+    ctx.lineTo(dot * 0.82, 0);
+    ctx.lineTo(0, dot);
+    ctx.lineTo(-dot * 0.82, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function clarkNumerals(ctx, center, radius, color) {
+  const size = radius * 0.23;
+  ctx.fillStyle = rgb(color);
+  ctx.strokeStyle = rgb(color);
+  ctx.lineWidth = size * 0.045;
+  ctx.lineJoin = "round";
+  ctx.font = `700 ${size}px "Liberation Serif", "Times New Roman", Times, serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  for (let hour = 0; hour < 12; hour += 1) {
+    ctx.save();
+    ctx.translate(center, center);
+    ctx.rotate((hour * 30 * Math.PI) / 180);
+    ctx.translate(0, -radius * 0.62);
+    ctx.strokeText(ROMANS[hour], 0, 0);
+    ctx.fillText(ROMANS[hour], 0, 0);
+    ctx.restore();
+  }
+}
+
+function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glow, shadow) {
+  const paint = (fill, options) => {
+    ctx.save();
+    ctx.translate(center + (options.dx || 0), center + (options.dy || 0));
+    ctx.rotate((degrees * Math.PI) / 180);
+    ctx.globalAlpha = options.alpha ?? 1;
+    if (options.blur) ctx.filter = `blur(${options.blur}px)`;
+    ctx.fillStyle = rgb(fill);
+    lancePath(ctx, length * radius, width * radius, tail * radius);
+    ctx.fill();
+    ctx.restore();
+  };
+  if (shadow && shadow.alpha) {
+    paint(hex("000000"), { dx: shadow.x, dy: shadow.y, blur: shadow.blur, alpha: shadow.alpha });
+  }
+  if (glow) paint(glow, { blur: radius * 0.035, alpha: 0.85 });
+  paint(color, {});
+}
+
+function lancePath(ctx, length, width, tail) {
+  const chamfer = width * 0.22;
+  ctx.beginPath();
+  ctx.moveTo(0, -length);
+  ctx.lineTo(width * 0.5, -length + chamfer);
+  ctx.lineTo(width * 0.5, tail * 0.12);
+  ctx.lineTo(width * 0.34, tail);
+  ctx.lineTo(-width * 0.34, tail);
+  ctx.lineTo(-width * 0.5, tail * 0.12);
+  ctx.lineTo(-width * 0.5, -length + chamfer);
+  ctx.closePath();
+}
+
+function clarkSecond(ctx, center, radius, degrees, color, glow) {
+  ctx.save();
+  ctx.translate(center, center);
+  ctx.rotate((degrees * Math.PI) / 180);
+  if (glow) {
+    ctx.shadowColor = rgb(glow);
+    ctx.shadowBlur = radius * 0.03;
+  }
+  ctx.strokeStyle = rgb(color);
+  ctx.lineWidth = Math.max(0.8, radius * 0.008);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, radius * 0.22);
+  ctx.lineTo(0, -radius * 0.78);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function clarkHub(ctx, center, radius, color, glow) {
+  const hub = radius * 0.038;
+  if (glow) {
+    ctx.save();
+    ctx.shadowColor = rgb(glow);
+    ctx.shadowBlur = radius * 0.03;
+    ctx.fillStyle = rgb(color);
+    ctx.beginPath();
+    ctx.arc(center, center, hub, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = rgb(color);
+  ctx.beginPath();
+  ctx.arc(center, center, hub, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = rgb(hex("8A7044"));
+  ctx.beginPath();
+  ctx.arc(center, center, hub * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function prepareCanvas(canvas) {
   const css = canvas.clientWidth;
-  if (css < 8) return;
+  if (css < 8) return 0;
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const px = Math.round(css * dpr);
   if (canvas.width !== px) {
     canvas.width = px;
     canvas.height = px;
   }
+  return css;
+}
+
+function drawMeridian(canvas, date, timeZone, palette, lume, night, move, showSeconds) {
+  const css = prepareCanvas(canvas);
+  if (!css) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const radius = css * 0.5 * 0.975;
@@ -381,7 +562,7 @@ function drawDial(canvas, date, timeZone, palette, lume, night, move) {
   }
   leaf(ctx, center, radius, hand.hour, 0.5, 0.04, 0.12, ink.hand, ink.glow);
   leaf(ctx, center, radius, hand.minute, 0.73, 0.024, 0.13, ink.hand, ink.glow);
-  secondHand(ctx, center, radius, hand.second, ink.second, ink.glow);
+  if (showSeconds) secondHand(ctx, center, radius, hand.second, ink.second, ink.glow);
   cap(ctx, center, radius, ink.hand, night ? hex("101010") : ink.dial, ink.glow);
   ctx.restore();
 }
@@ -609,7 +790,7 @@ function paint(date) {
   clocks.style.transform = `translate(${shift.x}px, ${shift.y}px)`;
   const labelColor = rgb(night ? lume.core : palette.text);
   for (const canvas of clocks.querySelectorAll("canvas")) {
-    drawDial(canvas, date, canvas.dataset.zone, palette, lume, night, move);
+    drawDial(canvas, date, canvas.dataset.zone, palette, lume, night, move, settings.styleID, settings.showSeconds);
   }
   for (const label of clocks.querySelectorAll(".city")) label.style.color = labelColor;
   const local = spoken(date, localZone());
@@ -626,7 +807,7 @@ function spoken(date, timeZone) {
 }
 
 function maybeTick(date, move) {
-  if (move === "glide" || !settings.tickSound) return;
+  if (!settings.showSeconds || move === "glide" || !settings.tickSound) return;
   const beat = beatIndex(date, move);
   if (lastBeat === null) {
     lastBeat = beat;
@@ -702,6 +883,32 @@ function closeSheet() {
 function renderSettings() {
   const palette = activePalette();
   const lume = activeLume();
+  const editions = document.getElementById("editions");
+  editions.replaceChildren();
+  for (const edition of [
+    ["clark", "Clark", "The university clock: white face, radial Romans, dotted minute ring."],
+    ["meridian", "Meridian", "Leaf hands, a long noon index, and a fine minute track."]
+  ]) {
+    const selected = settings.styleID === edition[0];
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = selected ? "choice" : "move";
+    button.innerHTML = `<span><strong>${edition[1]}</strong><p>${edition[2]}</p></span>${selected ? "<span>✓</span>" : ""}`;
+    button.addEventListener("click", () => {
+      settings.styleID = edition[0];
+      settings.shuffle = false;
+      roll = null;
+      saveSettings();
+      layoutKey = "";
+      renderSettings();
+    });
+    editions.append(button);
+  }
+  const seconds = document.getElementById("seconds");
+  seconds.checked = settings.showSeconds;
+  document.getElementById("seconds-note").textContent = settings.showSeconds
+    ? "Sweep, tick, or glide."
+    : "A thin hand. Off on the Clark dial, as on the tower clock.";
   document.getElementById("palette-name").textContent = palette.name;
   document.getElementById("lume-name").textContent = lume.name;
   const palettes = document.getElementById("palettes");
@@ -768,7 +975,7 @@ function renderSettings() {
   }
   const sound = document.getElementById("sound");
   sound.checked = settings.tickSound;
-  sound.disabled = settings.movement === "glide";
+  sound.disabled = settings.movement === "glide" || !settings.showSeconds;
   document.getElementById("sound-note").textContent = settings.movement === "glide"
     ? "The glide hand is silent."
     : "A soft tick. The mute switch still wins.";
@@ -792,7 +999,7 @@ function swatch(palette, lume, night, selected, onClick) {
   button.append(canvas);
   button.addEventListener("click", onClick);
   requestAnimationFrame(() => {
-    drawDial(canvas, new Date(Date.UTC(2026, 5, 21, 10, 10, 30)), "UTC", palette, lume, night, "quartz");
+    drawDial(canvas, new Date(Date.UTC(2026, 5, 21, 10, 10, 30)), "UTC", palette, lume, night, "quartz", settings.styleID, false);
   });
   return button;
 }
@@ -925,6 +1132,13 @@ function bind() {
   document.getElementById("burn").addEventListener("change", (event) => {
     settings.burnIn = event.target.checked;
     saveSettings();
+  });
+  document.getElementById("seconds").addEventListener("change", (event) => {
+    settings.showSeconds = event.target.checked;
+    if (!settings.showSeconds) settings.tickSound = false;
+    lastBeat = null;
+    saveSettings();
+    renderSettings();
   });
   document.getElementById("sound").addEventListener("change", (event) => {
     settings.tickSound = event.target.checked;

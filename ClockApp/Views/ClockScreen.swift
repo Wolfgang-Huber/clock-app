@@ -118,6 +118,7 @@ struct ClockScreen: View {
         .onTapGesture { showSettings = true }
         .onChange(of: beat) { _, newBeat in
             guard scenePhase == .active else { return }
+            guard settings.showSeconds else { return }
             guard settings.tickSound || settings.tickHaptics else { return }
             TickFeedback.shared.play(
                 movement: pacedMovement,
@@ -196,7 +197,8 @@ struct ClockScreen: View {
                 palette: settings.activePalette,
                 lume: settings.activeLume,
                 isNight: night,
-                movement: pacedMovement
+                movement: pacedMovement,
+                showSeconds: settings.showSeconds
             )
             .frame(width: diameter, height: diameter)
             if let title {

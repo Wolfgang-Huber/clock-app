@@ -280,7 +280,7 @@ section h2 {
   color: var(--bg);
 }
 
-.choice p, .move small, .toggle small, .city-row small {
+.choice p, .move p, .move small, .toggle small, .city-row small {
   display: block;
   margin: 3px 0 0;
   font-size: 13px;

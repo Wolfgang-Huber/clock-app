@@ -9,6 +9,7 @@ struct DialFaceView: View {
     var isNight: Bool
     var movement: SecondMovement
     var monochrome: Bool = false
+    var showSeconds: Bool = false
     var detail: DialDetail?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,7 +28,8 @@ struct DialFaceView: View {
                 monochrome: monochrome,
                 detail: resolvedDetail,
                 angles: angles,
-                day: day
+                day: day,
+                showSeconds: showSeconds
             )
             var ctx = context
             DialStyleRegistry.draw(

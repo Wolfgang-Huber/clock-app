@@ -268,7 +268,15 @@ struct SettingsView: View {
                             .foregroundStyle(chrome.secondary)
                     }
                 }
-                .disabled(store.settings.movement == .glide)
+                .disabled(store.settings.movement == .glide || !store.settings.showSeconds)
+                Toggle(isOn: secondsBinding) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Seconds hand")
+                        Text(store.settings.showSeconds ? "Sweep, tick, or glide." : "A thin hand. Off on the Clark dial, as on the tower clock.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(chrome.secondary)
+                    }
+                }
                 Toggle(isOn: hapticsBinding) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Light haptics")
@@ -277,7 +285,7 @@ struct SettingsView: View {
                             .foregroundStyle(chrome.secondary)
                     }
                 }
-                .disabled(store.settings.movement == .glide)
+                .disabled(store.settings.movement == .glide || !store.settings.showSeconds)
             }
             .tint(chrome.primary)
         }
@@ -418,7 +426,7 @@ struct SettingsView: View {
                                             DialFaceView(
                                                 date: SampleClock.tenTen,
                                                 timeZone: .current,
-                                                styleID: MeridianDial.id,
+                                                styleID: store.settings.activeStyleID,
                                                 palette: DialPalette.resolve(icon.paletteID),
                                                 lume: LumeColor.resolve(icon.lumeID),
                                                 isNight: icon.night,
@@ -483,7 +491,7 @@ struct SettingsView: View {
             DialFaceView(
                 date: SampleClock.tenTen,
                 timeZone: .current,
-                styleID: MeridianDial.id,
+                styleID: store.settings.activeStyleID,
                 palette: palette,
                 lume: lume,
                 isNight: night,
@@ -513,6 +521,10 @@ struct SettingsView: View {
 
     private var appearanceBinding: Binding<AppearanceMode> {
         Binding(get: { store.settings.appearance }, set: { store.setAppearance($0) })
+    }
+
+    private var secondsBinding: Binding<Bool> {
+        Binding(get: { store.settings.showSeconds }, set: { store.setShowSeconds($0) })
     }
 
     private var soundBinding: Binding<Bool> {
