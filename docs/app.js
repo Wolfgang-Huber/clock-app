@@ -1,6 +1,6 @@
 /* Meridian clock. Geometry matches the iOS dial. No dependencies. */
 const PALETTES = [
-  { id: "white", name: "White", dial: "F4F4F2", edge: "E4E4E1", case: "E6E3DC", marker: "1A1A1A", hand: "161616", second: "2A2A2A", text: "1A1A1A", accent: "111111" },
+  { id: "white", name: "White", dial: "F2F3F1", edge: "E4E4E1", case: "E6E3DC", marker: "1A1A1A", hand: "161616", second: "2A2A2A", text: "1A1A1A", accent: "111111" },
   { id: "porcelain", name: "Porcelain", dial: "F4EFE6", edge: "E3D8C6", case: "D5C6B0", marker: "2C2824", hand: "1E3348", second: "A33B32", text: "3A342C", accent: "A07D45" },
   { id: "ivory", name: "Ivory", dial: "F7F5EE", edge: "E6E1D4", case: "D9D3C4", marker: "1C1C1C", hand: "222222", second: "8E2F2F", text: "2A2A2A", accent: "8E8A82" },
   { id: "arctic", name: "Arctic", dial: "F3F6F8", edge: "D5E0E6", case: "C3D0D8", marker: "1A2830", hand: "1A2830", second: "C2453A", text: "24343C", accent: "6E8C9A" },
@@ -40,24 +40,23 @@ const LUMES = [
 
 const ROMANS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
-// Fractions of the dial radius. Numeral cap is 0.17, centered at 0.74, so the
-// cap's outer edge is 0.825. Cinzel Bold at that size is wider than the 30°
-// gap between VII and VIII, so the whole run is scaled on x by numeralWidth.
-// That scale is uniform: letter spacing stays even and I, V, X do not stack.
+// Fractions of the dial radius, measured from the rectified tower photo.
+// Cap 0.22 centered at 0.755 leaves the outer edge at 0.865, just inside
+// the square marks at 0.905. numeralWidth keeps VIII clear of VII.
 const CLARK = {
-  markCenter: 0.95,
-  minuteMark: 0.022,
-  hourMark: 0.03,
-  numeralCap: 0.17,
-  numeralCenter: 0.74,
-  numeralWidth: 0.84,
-  hourLength: 0.55,
-  hourWidth: 0.05,
-  minuteLength: 0.82,
-  minuteWidth: 0.04,
-  hubRadius: 0.025,
-  hourTail: 0.045,
-  minuteTail: 0.04
+  markCenter: 0.905,
+  minuteMark: 0.018,
+  hourMark: 0.024,
+  numeralCap: 0.22,
+  numeralCenter: 0.755,
+  numeralWidth: 0.64,
+  hourLength: 0.58,
+  hourWidth: 0.055,
+  minuteLength: 0.80,
+  minuteWidth: 0.046,
+  hubRadius: 0.028,
+  hourTail: 0.11,
+  minuteTail: 0.13
 };
 
 const DEFAULTS = {
@@ -508,7 +507,7 @@ function clarkGeometryReport(radius = 1000) {
   const capRatio = measured.cap / radius;
   const outerEdge = (measured.baseline + measured.cap) / radius;
   return {
-    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && capRatio > 0.16 && capRatio < 0.18,
+    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && capRatio > 0.21 && capRatio < 0.235,
     cap: capRatio,
     center: CLARK.numeralCenter,
     outerEdge,
@@ -542,18 +541,9 @@ function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glo
 }
 
 function lancePath(ctx, length, width, tail) {
-  const blunt = Math.max(width * 0.9, length * 0.08);
+  const radius = Math.min(width * 0.18, length * 0.04);
   ctx.beginPath();
-  ctx.moveTo(0, -length);
-  ctx.lineTo(width * 0.32, -length + blunt);
-  ctx.lineTo(width * 0.48, -length * 0.22);
-  ctx.lineTo(width * 0.50, 0);
-  ctx.lineTo(width * 0.32, tail);
-  ctx.lineTo(-width * 0.32, tail);
-  ctx.lineTo(-width * 0.50, 0);
-  ctx.lineTo(-width * 0.48, -length * 0.22);
-  ctx.lineTo(-width * 0.32, -length + blunt);
-  ctx.closePath();
+  ctx.roundRect(-width / 2, -length, width, length + tail, radius);
 }
 
 function clarkSecond(ctx, center, radius, degrees, color, glow) {
@@ -576,20 +566,25 @@ function clarkSecond(ctx, center, radius, degrees, color, glow) {
 
 function clarkHub(ctx, center, radius, color, glow) {
   const hub = radius * CLARK.hubRadius;
+  ctx.save();
   if (glow) {
-    ctx.save();
     ctx.shadowColor = rgb(glow);
     ctx.shadowBlur = radius * 0.03;
     ctx.fillStyle = rgb(color);
     ctx.beginPath();
     ctx.arc(center, center, hub, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
+  } else {
+    ctx.fillStyle = "#C6A15A";
+    ctx.beginPath();
+    ctx.arc(center, center, hub, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgb(color);
+    ctx.beginPath();
+    ctx.arc(center, center, hub * 0.42, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.fillStyle = rgb(color);
-  ctx.beginPath();
-  ctx.arc(center, center, hub, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.restore();
 }
 
 function prepareCanvas(canvas) {

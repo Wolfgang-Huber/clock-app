@@ -11,9 +11,9 @@ struct ClarkDial: DialStyle {
     /// Cinzel Bold cap height is 0.70 em. `numeralWidth` keeps VIII clear of VII and IX.
     private static let capToEm: CGFloat = 0.70
     private static let descentToEm: CGFloat = 0.372
-    private static let numeralCap: CGFloat = 0.17
-    private static let numeralCenter: CGFloat = 0.74
-    private static let numeralWidth: CGFloat = 0.84
+    private static let numeralCap: CGFloat = 0.22
+    private static let numeralCenter: CGFloat = 0.755
+    private static let numeralWidth: CGFloat = 0.64
 
     func drawFace(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
         let frame = ClarkFrame(rect)
@@ -60,19 +60,19 @@ struct ClarkDial: DialStyle {
         let hand = spec.monochrome ? Color.white : ink.hand.color
         let glow = spec.monochrome ? nil : ink.glow
         let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.012, dy: frame.radius * 0.02, blur: frame.radius * 0.018)
-        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.55, width: 0.05, tail: 0.045, color: hand, glow: glow, shadow: shadow)
-        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.82, width: 0.04, tail: 0.04, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.58, width: 0.055, tail: 0.11, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.80, width: 0.046, tail: 0.13, color: hand, glow: glow, shadow: shadow)
         if spec.showSeconds {
             second(in: &context, frame: frame, degrees: spec.angles.second, color: spec.monochrome ? .white : ink.second.color, glow: glow)
         }
-        hub(in: &context, frame: frame, color: hand, glow: glow)
+        hub(in: &context, frame: frame, color: hand, glow: glow, brass: glow == nil && !spec.monochrome)
     }
 
     private func squares(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         for index in 0..<60 {
             let major = index % 5 == 0
-            let side = frame.radius * (major ? 0.03 : 0.022)
-            let dist = frame.radius * 0.95
+            let side = frame.radius * (major ? 0.024 : 0.018)
+            let dist = frame.radius * 0.905
             let mark = Path(CGRect(x: -side / 2, y: -dist - side / 2, width: side, height: side))
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
@@ -135,19 +135,9 @@ struct ClarkDial: DialStyle {
     }
 
     private func lancePath(length: CGFloat, width: CGFloat, tail: CGFloat) -> Path {
-        let blunt = max(width * 0.9, length * 0.08)
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: -length))
-        path.addLine(to: CGPoint(x: width * 0.32, y: -length + blunt))
-        path.addLine(to: CGPoint(x: width * 0.48, y: -length * 0.22))
-        path.addLine(to: CGPoint(x: width * 0.50, y: 0))
-        path.addLine(to: CGPoint(x: width * 0.32, y: tail))
-        path.addLine(to: CGPoint(x: -width * 0.32, y: tail))
-        path.addLine(to: CGPoint(x: -width * 0.50, y: 0))
-        path.addLine(to: CGPoint(x: -width * 0.48, y: -length * 0.22))
-        path.addLine(to: CGPoint(x: -width * 0.32, y: -length + blunt))
-        path.closeSubpath()
-        return path
+        let corner = min(width * 0.18, length * 0.04)
+        let rect = CGRect(x: -width / 2, y: -length, width: width, height: length + tail)
+        return Path(roundedRect: rect, cornerRadius: corner)
     }
 
     private func second(in context: inout GraphicsContext, frame: ClarkFrame, degrees: Double, color: Color, glow: RGB?) {
@@ -167,13 +157,21 @@ struct ClarkDial: DialStyle {
         sharp.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: max(0.8, frame.radius * 0.008), lineCap: .round))
     }
 
-    private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?) {
-        let hub = frame.radius * 0.025
+    private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?, brass: Bool) {
+        let hub = frame.radius * 0.028
         let rect = CGRect(x: frame.center.x - hub, y: frame.center.y - hub, width: hub * 2, height: hub * 2)
         if let glow {
             var halo = context
             halo.addFilter(.blur(radius: frame.radius * 0.03))
             halo.fill(Path(ellipseIn: rect), with: .color(glow.color))
+            return
+        }
+        if brass {
+            context.fill(Path(ellipseIn: rect), with: .color(Color(red: 0.776, green: 0.631, blue: 0.353)))
+            let pupil = hub * 0.42
+            let pin = CGRect(x: frame.center.x - pupil, y: frame.center.y - pupil, width: pupil * 2, height: pupil * 2)
+            context.fill(Path(ellipseIn: pin), with: .color(color))
+            return
         }
         context.fill(Path(ellipseIn: rect), with: .color(color))
     }

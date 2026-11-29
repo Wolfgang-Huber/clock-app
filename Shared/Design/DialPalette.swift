@@ -14,7 +14,7 @@ struct DialPalette: Identifiable, Hashable, Sendable {
     var accent: RGB
 
     static let all: [DialPalette] = [
-        DialPalette(id: "white", name: "White", dial: RGB(hex: 0xF4F4F2), edge: RGB(hex: 0xE4E4E1), caseColor: RGB(hex: 0xE6E3DC), marker: RGB(hex: 0x1A1A1A), hand: RGB(hex: 0x161616), second: RGB(hex: 0x2A2A2A), text: RGB(hex: 0x1A1A1A), accent: RGB(hex: 0x111111)),
+        DialPalette(id: "white", name: "White", dial: RGB(hex: 0xF2F3F1), edge: RGB(hex: 0xE4E4E1), caseColor: RGB(hex: 0xE6E3DC), marker: RGB(hex: 0x1A1A1A), hand: RGB(hex: 0x161616), second: RGB(hex: 0x2A2A2A), text: RGB(hex: 0x1A1A1A), accent: RGB(hex: 0x111111)),
         DialPalette(id: "porcelain", name: "Porcelain", dial: RGB(hex: 0xF4EFE6), edge: RGB(hex: 0xE3D8C6), caseColor: RGB(hex: 0xD5C6B0), marker: RGB(hex: 0x2C2824), hand: RGB(hex: 0x1E3348), second: RGB(hex: 0xA33B32), text: RGB(hex: 0x3A342C), accent: RGB(hex: 0xA07D45)),
         DialPalette(id: "ivory", name: "Ivory", dial: RGB(hex: 0xF7F5EE), edge: RGB(hex: 0xE6E1D4), caseColor: RGB(hex: 0xD9D3C4), marker: RGB(hex: 0x1C1C1C), hand: RGB(hex: 0x222222), second: RGB(hex: 0x8E2F2F), text: RGB(hex: 0x2A2A2A), accent: RGB(hex: 0x8E8A82)),
         DialPalette(id: "arctic", name: "Arctic", dial: RGB(hex: 0xF3F6F8), edge: RGB(hex: 0xD5E0E6), caseColor: RGB(hex: 0xC3D0D8), marker: RGB(hex: 0x1A2830), hand: RGB(hex: 0x1A2830), second: RGB(hex: 0xC2453A), text: RGB(hex: 0x24343C), accent: RGB(hex: 0x6E8C9A)),
