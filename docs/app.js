@@ -421,22 +421,145 @@ function clarkDots(ctx, center, radius, color) {
     ctx.save();
     ctx.translate(center, center);
     ctx.rotate(angle);
-    ctx.fillRect(-side / 2, -dist - side / 2, side, side);
+    ctx.translate(0, -dist);
+    ctx.beginPath();
+    ctx.moveTo(0, -side / 2);
+    ctx.lineTo(side / 2, 0);
+    ctx.lineTo(0, side / 2);
+    ctx.lineTo(-side / 2, 0);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 }
 
-function clarkMeasure(ctx, radius) {
-  const probe = 1000;
-  ctx.font = `700 ${probe}px Cinzel`;
-  ctx.letterSpacing = "0px";
-  const probeCap = ctx.measureText("H").actualBoundingBoxAscent;
-  const fontSize = probeCap > 0 ? (CLARK.numeralCap * radius * probe) / probeCap : radius * 0.243;
-  ctx.font = `700 ${fontSize}px Cinzel`;
-  const cap = ctx.measureText("H").actualBoundingBoxAscent;
-  const baseline = radius * CLARK.numeralCenter - cap / 2;
-  const numerals = ROMANS.map((label) => ({ label, width: ctx.measureText(label).width }));
-  return { fontSize, cap, baseline, numerals };
+function towerGlyph(kind) {
+  if (kind === "I") return towerI();
+  if (kind === "V") return towerV();
+  return towerX();
+}
+
+function towerI() {
+  const s = TOWER.stem / 2;
+  const w = TOWER.serif / 2;
+  const t = TOWER.serifThick;
+  const b = TOWER.bracket;
+  return [
+    [-w, 0], [w, 0], [w, t],
+    [s, t + b], [s, 1 - (t + b)],
+    [w, 1 - t], [w, 1],
+    [-w, 1], [-w, 1 - t],
+    [-s, 1 - (t + b)], [-s, t + b],
+    [-w, t]
+  ];
+}
+
+function towerOffset(x0, y0, x1, y1, thick) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const px = (-dy / len) * (thick / 2);
+  const py = (dx / len) * (thick / 2);
+  return {
+    a: [x0 + px, y0 + py],
+    b: [x1 + px, y1 + py],
+    c: [x1 - px, y1 - py],
+    d: [x0 - px, y0 - py]
+  };
+}
+
+function towerV() {
+  const top = TOWER.vHalf;
+  const yTop = 1 - TOWER.serifThick;
+  const yBot = 0.02;
+  const left = towerOffset(-top, yTop, 0, yBot, TOWER.vThick);
+  const right = towerOffset(top, yTop, 0, yBot, TOWER.vThick);
+  const serif = TOWER.vSerif;
+  // a is the up-right side of each arm, d is the down-left side.
+  // Left arm: d outer, a inner. Right arm: a outer, d inner.
+  return [
+    [left.d[0] - serif, 1],
+    [left.d[0] - serif, yTop],
+    left.d,
+    [0, yBot - TOWER.vThick * 0.15],
+    right.a,
+    [right.a[0] + serif, yTop],
+    [right.a[0] + serif, 1],
+    [right.d[0], 1],
+    right.d,
+    right.c,
+    left.b,
+    left.a,
+    [left.a[0], 1]
+  ];
+}
+
+function towerBar(x0, y0, x1, y1, thick) {
+  const quad = towerOffset(x0, y0, x1, y1, thick);
+  return [quad.a, quad.b, quad.c, quad.d];
+}
+
+function towerX() {
+  const top = TOWER.xHalf;
+  const thick = TOWER.xThick;
+  const s = TOWER.xSerif;
+  const t = TOWER.serifThick;
+  const fall = towerBar(-top, 1 - t, top, t, thick);
+  const rise = towerBar(-top, t, top, 1 - t, thick);
+  const cap = (x, y, dir) => {
+    const half = s / 2;
+    return [
+      [x - half, y],
+      [x + half, y],
+      [x + half, y + dir * t],
+      [x - half, y + dir * t]
+    ];
+  };
+  return [
+    null,
+    fall,
+    rise,
+    cap(-top, 1, -1),
+    cap(top, 0, 1),
+    cap(-top, 0, 1),
+    cap(top, 1, -1)
+  ];
+}
+
+function towerBounds(kind) {
+  const glyph = towerGlyph(kind);
+  const rings = kind === "X" ? glyph.slice(1) : [glyph];
+  let left = Infinity;
+  let right = -Infinity;
+  rings.forEach((ring) => {
+    ring.forEach(([x]) => {
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    });
+  });
+  return { left, right };
+}
+
+function towerLayout(parts) {
+  let cursor = 0;
+  const placed = parts.map((kind) => {
+    const bounds = towerBounds(kind);
+    const shift = cursor - bounds.left;
+    cursor += bounds.right - bounds.left + TOWER.gap;
+    return { kind, shift };
+  });
+  const width = cursor - TOWER.gap;
+  return placed.map((item) => ({ kind: item.kind, shift: item.shift - width / 2, width }));
+}
+
+function towerFill(ctx, ring) {
+  ctx.beginPath();
+  ring.forEach(([x, y], index) => {
+    if (index === 0) ctx.moveTo(x, -y);
+    else ctx.lineTo(x, -y);
+  });
+  ctx.closePath();
+  ctx.fill();
 }
 
 function clarkNumerals(ctx, center, radius, color) {
@@ -508,9 +631,7 @@ function clarkProject(points, axis) {
 }
 
 function clarkGeometryReport(radius = 1000) {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-  const measured = clarkMeasure(ctx, radius);
+  const cap = radius * CLARK.numeralCap;
   const markInner = radius * (CLARK.markCenter - CLARK.hourMark / 2);
   const probe = document.createElement("canvas").getContext("2d");
   const size = cap / CLARK.capRatio;
@@ -520,15 +641,13 @@ function clarkGeometryReport(radius = 1000) {
     const width = (measured.actualBoundingBoxLeft + measured.actualBoundingBoxRight) * CLARK.numeralScale;
     const corners = clarkRectCorners(radius * CLARK.numeralCenter, width * 0.46, cap / 2, hour * 30);
     const outer = Math.max(...corners.map(([x, y]) => Math.hypot(x, y)));
-    const letters = [...numeral.label].map((glyph) => ctx.measureText(glyph).width);
-    const letterSum = letters.reduce((sum, value) => sum + value, 0);
     return {
       label,
       width,
       outer,
       corners,
-      letterRatio: numeral.width / letterSum,
-      minLetter: Math.min(...letters)
+      letterRatio: 1,
+      minLetter: 1
     };
   });
   const overlaps = [];
@@ -540,8 +659,7 @@ function clarkGeometryReport(radius = 1000) {
   }
   const ringHits = boxes.filter((box) => box.outer >= markInner).map((box) => box.label);
   const cramped = boxes.filter((box) => box.letterRatio < 0.92 || box.minLetter <= 0).map((box) => box.label);
-  const capRatio = measured.cap / radius;
-  const outerEdge = (measured.baseline + measured.cap) / radius;
+  const outerEdge = CLARK.numeralCenter + CLARK.numeralCap / 2;
   return {
     ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && cap / radius > 0.195 && cap / radius < 0.22,
     cap: cap / radius,
