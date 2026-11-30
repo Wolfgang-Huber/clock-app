@@ -159,8 +159,8 @@
 	</array>
 	<key>UIAppFonts</key>
 	<array>
-		<string>CormorantGaramond-SemiBold.ttf</string>
-		<string>Fonts/CormorantGaramond-SemiBold.ttf</string>
+		<string>CormorantGaramond-Bold.ttf</string>
+		<string>Fonts/CormorantGaramond-Bold.ttf</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
