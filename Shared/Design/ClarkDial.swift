@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The Clark University tower clock. Numerals are Cormorant Garamond Bold,
-/// tracked so the serifs of a run nearly meet, with the tower's thick/thin contrast.
+/// The Clark University tower clock. Numerals are the v9 Cormorant setting.
+/// Hands are a matte charcoal prism with a steel center nut.
 struct ClarkDial: DialStyle {
     static let id = "clark"
     static let displayName = "Clark"
@@ -56,15 +56,16 @@ struct ClarkDial: DialStyle {
     func drawHands(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
         let frame = ClarkFrame(rect)
         let ink = DialInk.resolve(spec)
-        let hand = spec.monochrome ? Color.white : ink.hand.color
+        let hand = spec.monochrome ? RGB(hex: 0xFFFFFF) : ink.hand
         let glow = spec.monochrome ? nil : ink.glow
-        let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.012, dy: frame.radius * 0.02, blur: frame.radius * 0.018)
-        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.52, width: 0.085, tail: 0.04, color: hand, glow: glow, shadow: shadow)
-        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.713, width: 0.065, tail: 0.035, color: hand, glow: glow, shadow: shadow)
+        let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.02, dy: frame.radius * 0.032, blur: frame.radius * 0.034)
+        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.58, width: 0.086, tail: 0.20, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.80, width: 0.086, tail: 0.20, color: hand, glow: glow, shadow: shadow)
+        rivets(in: &context, frame: frame, degrees: spec.angles.minute)
         if spec.showSeconds {
             second(in: &context, frame: frame, degrees: spec.angles.second, color: spec.monochrome ? .white : ink.second.color, glow: glow)
         }
-        hub(in: &context, frame: frame, color: hand, glow: glow)
+        nut(in: &context, frame: frame)
     }
 
     private func squares(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
@@ -115,45 +116,97 @@ struct ClarkDial: DialStyle {
         length: CGFloat,
         width: CGFloat,
         tail: CGFloat,
-        color: Color,
+        color: RGB,
         glow: RGB?,
         shadow: ClarkShadow?
     ) {
-        let path = lancePath(length: length * frame.radius, width: width * frame.radius, tail: tail * frame.radius)
+        let L = length * frame.radius
+        let W = width * frame.radius
+        let T = tail * frame.radius
+        let body = lancePath(length: L, width: W, tail: T)
+        let theta = degrees * .pi / 180
+        let lightOnLeft = -cos(theta) * -0.55 + -sin(theta) * -0.84 > 0
+        let darkMetal = color.luminance < 0.4
+        let light = darkMetal ? RGB(hex: 0x2A2C2E) : color.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.1)
+        let dark = darkMetal ? RGB(hex: 0x1A1B1C) : color.mixed(toward: RGB(hex: 0x000000), amount: 0.16)
+        let ridge = darkMetal ? RGB(hex: 0x3C3E40) : color.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.18)
         if let shadow {
             var shade = context
             shade.translateBy(x: frame.center.x + shadow.dx, y: frame.center.y + shadow.dy)
             shade.rotate(by: .degrees(degrees))
             shade.addFilter(.blur(radius: shadow.blur))
-            shade.opacity = 0.22
-            shade.fill(path, with: .color(.black))
+            shade.opacity = 0.55
+            shade.fill(body, with: .color(RGB(hex: 0xC5C9CD).color))
         }
         if let glow {
             var halo = context
             halo.translateBy(x: frame.center.x, y: frame.center.y)
             halo.rotate(by: .degrees(degrees))
-            halo.addFilter(.blur(radius: frame.radius * 0.035))
-            halo.opacity = 0.85
-            halo.fill(path, with: .color(glow.color))
+            halo.addFilter(.blur(radius: frame.radius * 0.03))
+            halo.opacity = 0.7
+            halo.fill(body, with: .color(glow.color))
         }
-        var solid = context
-        solid.translateBy(x: frame.center.x, y: frame.center.y)
-        solid.rotate(by: .degrees(degrees))
-        solid.fill(path, with: .color(color))
+        func face(_ side: CGFloat, _ tone: RGB) {
+            var spun = context
+            spun.translateBy(x: frame.center.x, y: frame.center.y)
+            spun.rotate(by: .degrees(degrees))
+            let half = prismHalf(length: L, width: W, tail: T, side: side)
+            let lifted = tone.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.05)
+            spun.fill(
+                half,
+                with: .linearGradient(
+                    Gradient(colors: [lifted.color, tone.color]),
+                    startPoint: CGPoint(x: 0, y: 0),
+                    endPoint: CGPoint(x: side * W / 2, y: 0)
+                )
+            )
+        }
+        face(lightOnLeft ? -1 : 1, light)
+        face(lightOnLeft ? 1 : -1, dark)
+        var edge = context
+        edge.translateBy(x: frame.center.x, y: frame.center.y)
+        edge.rotate(by: .degrees(degrees))
+        let ridgeW = W * 0.09
+        edge.fill(
+            Path(CGRect(x: -ridgeW / 2, y: -L, width: ridgeW, height: L + T)),
+            with: .color(ridge.color)
+        )
+    }
+
+    private func prismHalf(length: CGFloat, width: CGFloat, tail: CGFloat, side: CGFloat) -> Path {
+        let slant = width * 0.42
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: -length))
+        path.addLine(to: CGPoint(x: side * width / 2, y: -length + (side > 0 ? slant : slant * 0.12)))
+        path.addLine(to: CGPoint(x: side * width / 2, y: tail))
+        path.addLine(to: CGPoint(x: 0, y: tail))
+        path.closeSubpath()
+        return path
     }
 
     private func lancePath(length: CGFloat, width: CGFloat, tail: CGFloat) -> Path {
-        let point = min(width * 0.42, length * 0.05)
+        let slant = width * 0.42
         var path = Path()
-        path.move(to: CGPoint(x: 0, y: -length))
-        path.addLine(to: CGPoint(x: width * 0.36, y: -length + point))
-        path.addLine(to: CGPoint(x: width / 2, y: -length + point * 1.7))
+        path.move(to: CGPoint(x: -width / 2, y: -length + slant * 0.12))
+        path.addLine(to: CGPoint(x: width / 2, y: -length + slant))
         path.addLine(to: CGPoint(x: width / 2, y: tail))
         path.addLine(to: CGPoint(x: -width / 2, y: tail))
-        path.addLine(to: CGPoint(x: -width / 2, y: -length + point * 1.7))
-        path.addLine(to: CGPoint(x: -width * 0.36, y: -length + point))
         path.closeSubpath()
         return path
+    }
+
+    private func rivets(in context: inout GraphicsContext, frame: ClarkFrame, degrees: Double) {
+        var spun = context
+        spun.translateBy(x: frame.center.x, y: frame.center.y)
+        spun.rotate(by: .degrees(degrees))
+        let dot = frame.radius * 0.0042
+        for distance in [0.058, 0.098, -0.064] {
+            let y = -CGFloat(distance) * frame.radius
+            spun.fill(
+                Path(ellipseIn: CGRect(x: -dot, y: y - dot, width: dot * 2, height: dot * 2)),
+                with: .color(RGB(hex: 0x141516).color)
+            )
+        }
     }
 
     private func second(in context: inout GraphicsContext, frame: ClarkFrame, degrees: Double, color: Color, glow: RGB?) {
@@ -173,15 +226,39 @@ struct ClarkDial: DialStyle {
         sharp.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: max(0.8, frame.radius * 0.008), lineCap: .round))
     }
 
-    private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?) {
-        let hub = frame.radius * 0.032
-        let rect = CGRect(x: frame.center.x - hub, y: frame.center.y - hub, width: hub * 2, height: hub * 2)
-        if let glow {
-            var halo = context
-            halo.addFilter(.blur(radius: frame.radius * 0.03))
-            halo.fill(Path(ellipseIn: rect), with: .color(glow.color))
-        }
-        context.fill(Path(ellipseIn: rect), with: .color(color))
+    private func nut(in context: inout GraphicsContext, frame: ClarkFrame) {
+        let nut = frame.radius * 0.016
+        let center = frame.center
+        var shade = context
+        shade.translateBy(x: frame.radius * 0.005, y: frame.radius * 0.008)
+        shade.fill(
+            Path(ellipseIn: CGRect(x: center.x - nut * 0.95, y: center.y - nut * 0.8, width: nut * 1.9, height: nut * 1.6)),
+            with: .color(.black.opacity(0.28))
+        )
+        let rect = CGRect(x: center.x - nut, y: center.y - nut, width: nut * 2, height: nut * 2)
+        context.fill(
+            Path(ellipseIn: rect),
+            with: .radialGradient(
+                Gradient(colors: [
+                    RGB(hex: 0xF7F8F9).color,
+                    RGB(hex: 0xC5C8CC).color,
+                    RGB(hex: 0x7E8388).color
+                ]),
+                center: CGPoint(x: center.x - nut * 0.35, y: center.y - nut * 0.42),
+                startRadius: nut * 0.08,
+                endRadius: nut
+            )
+        )
+        context.stroke(
+            Path(ellipseIn: rect),
+            with: .color(RGB(hex: 0x5E646A).color),
+            style: StrokeStyle(lineWidth: max(1, nut * 0.16))
+        )
+        let glint = nut * 0.56
+        context.fill(
+            Path(ellipseIn: CGRect(x: center.x - nut * 0.32 - glint / 2, y: center.y - nut * 0.36 - glint / 2, width: glint, height: glint)),
+            with: .color(RGB(hex: 0xFFFFFF).color)
+        )
     }
 }
 

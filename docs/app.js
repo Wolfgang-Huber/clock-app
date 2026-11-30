@@ -40,9 +40,7 @@ const LUMES = [
 
 const ROMANS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
-// Cormorant Garamond Bold. Cap 0.216 is centered at 0.809 so the outer edge
-// stays 0.917, just inside the diamonds. Tracking pulls the serifs of IIII
-// and VIII almost together without widening the block into its neighbors.
+// Numerals are the v9 Cormorant Garamond Bold setting. Hands are the tower prism.
 const CLARK = {
   markCenter: 0.962,
   minuteMark: 0.016,
@@ -52,13 +50,11 @@ const CLARK = {
   numeralScale: 0.90,
   numeralTracking: -0.072,
   capRatio: 0.625,
-  hourLength: 0.52,
-  hourWidth: 0.085,
-  minuteLength: 0.713,
-  minuteWidth: 0.065,
-  hubRadius: 0.032,
-  hourTail: 0.04,
-  minuteTail: 0.035
+  hourLength: 0.58,
+  minuteLength: 0.80,
+  handWidth: 0.086,
+  handTail: 0.20,
+  nutRadius: 0.016
 };
 
 // Fractions of cap height. Both stems and diagonals are bold; serifs are short flat slabs.
@@ -403,13 +399,15 @@ function drawClark(canvas, date, timeZone, palette, lume, night, move, showSecon
   clarkDots(ctx, center, radius, dotColor);
   clarkNumerals(ctx, center, radius, dotColor);
 
-  const shadow = { x: radius * 0.012, y: radius * 0.02, blur: radius * 0.018, alpha: night ? 0 : 0.2 };
-  lanceHand(ctx, center, radius, hand.hour, CLARK.hourLength, CLARK.hourWidth, CLARK.hourTail, ink.hand, ink.glow, shadow);
-  lanceHand(ctx, center, radius, hand.minute, CLARK.minuteLength, CLARK.minuteWidth, CLARK.minuteTail, ink.hand, ink.glow, shadow);
+  const shadow = { x: radius * 0.02, y: radius * 0.032, blur: radius * 0.034, alpha: night ? 0 : 0.38, color: hex("C5C9CD") };
+  // Hour first, then the minute hand on top of it, then the center nut.
+  lanceHand(ctx, center, radius, hand.hour, CLARK.hourLength, CLARK.handWidth, CLARK.handTail, ink.hand, ink.glow, shadow);
+  lanceHand(ctx, center, radius, hand.minute, CLARK.minuteLength, CLARK.handWidth, CLARK.handTail, ink.hand, ink.glow, shadow);
+  clarkRivets(ctx, center, radius, hand.minute);
   if (showSeconds) {
     clarkSecond(ctx, center, radius, hand.second, ink.second, ink.glow);
   }
-  clarkHub(ctx, center, radius, ink.hand, ink.glow);
+  clarkNut(ctx, center, radius);
 }
 
 function clarkDots(ctx, center, radius, color) {
@@ -679,35 +677,83 @@ function clarkGeometryReport(radius = 1000) {
 }
 
 function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glow, shadow) {
-  const paint = (fill, options) => {
+  const L = length * radius;
+  const W = width * radius;
+  const T = tail * radius;
+  const theta = (degrees * Math.PI) / 180;
+  // Local −x faces screen-left when the hand points at 12. Light comes from the upper left.
+  const lightOnLeft = -Math.cos(theta) * -0.55 + -Math.sin(theta) * -0.84 > 0;
+  const darkMetal = color.r + color.g + color.b < 1.6;
+  const light = darkMetal ? hex("2A2C2E") : mix(color, hex("FFFFFF"), 0.1);
+  const dark = darkMetal ? hex("1A1B1C") : mix(color, hex("000000"), 0.16);
+  const ridge = darkMetal ? hex("3C3E40") : mix(color, hex("FFFFFF"), 0.18);
+  const paint = (side, fill, options = {}) => {
     ctx.save();
     ctx.translate(center + (options.dx || 0), center + (options.dy || 0));
-    ctx.rotate((degrees * Math.PI) / 180);
+    ctx.rotate(theta);
     ctx.globalAlpha = options.alpha ?? 1;
     if (options.blur) ctx.filter = `blur(${options.blur}px)`;
-    ctx.fillStyle = rgb(fill);
-    lancePath(ctx, length * radius, width * radius, tail * radius);
+    if (options.gradient && side) {
+      const grad = ctx.createLinearGradient(0, 0, side * W * 0.5, 0);
+      const lifted = mix(fill, hex("FFFFFF"), 0.05);
+      grad.addColorStop(0, rgb(lifted));
+      grad.addColorStop(1, rgb(fill));
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = rgb(fill);
+    }
+    if (side) prismHalf(ctx, L, W, T, side);
+    else lancePath(ctx, L, W, T);
     ctx.fill();
     ctx.restore();
   };
   if (shadow && shadow.alpha) {
-    paint(hex("000000"), { dx: shadow.x, dy: shadow.y, blur: shadow.blur, alpha: shadow.alpha });
+    paint(0, shadow.color || hex("C5C9CD"), { dx: shadow.x, dy: shadow.y, blur: shadow.blur, alpha: shadow.alpha });
   }
-  if (glow) paint(glow, { blur: radius * 0.035, alpha: 0.85 });
-  paint(color, {});
+  if (glow) paint(0, glow, { blur: radius * 0.03, alpha: 0.7 });
+  paint(lightOnLeft ? -1 : 1, light, { gradient: true });
+  paint(lightOnLeft ? 1 : -1, dark, { gradient: true });
+  ctx.save();
+  ctx.translate(center, center);
+  ctx.rotate(theta);
+  ctx.fillStyle = rgb(ridge);
+  const ridgeW = W * 0.09;
+  ctx.fillRect(-ridgeW / 2, -L, ridgeW, L + T);
+  ctx.restore();
+}
+
+function prismHalf(ctx, length, width, tail, side) {
+  const slant = width * 0.42;
+  ctx.beginPath();
+  ctx.moveTo(0, -length);
+  ctx.lineTo(side * width / 2, -length + (side > 0 ? slant : slant * 0.12));
+  ctx.lineTo(side * width / 2, tail);
+  ctx.lineTo(0, tail);
+  ctx.closePath();
 }
 
 function lancePath(ctx, length, width, tail) {
-  const point = Math.min(width * 0.42, length * 0.05);
+  const slant = width * 0.42;
   ctx.beginPath();
-  ctx.moveTo(0, -length);
-  ctx.lineTo(width * 0.36, -length + point);
-  ctx.lineTo(width / 2, -length + point * 1.7);
+  ctx.moveTo(-width / 2, -length + slant * 0.12);
+  ctx.lineTo(width / 2, -length + slant);
   ctx.lineTo(width / 2, tail);
   ctx.lineTo(-width / 2, tail);
-  ctx.lineTo(-width / 2, -length + point * 1.7);
-  ctx.lineTo(-width * 0.36, -length + point);
   ctx.closePath();
+}
+
+function clarkRivets(ctx, center, radius, degrees) {
+  const theta = (degrees * Math.PI) / 180;
+  ctx.save();
+  ctx.translate(center, center);
+  ctx.rotate(theta);
+  ctx.fillStyle = "#141516";
+  [0.058, 0.098, -0.064].forEach((distance) => {
+    ctx.beginPath();
+    ctx.arc(0, -distance * radius, Math.max(1.1, radius * 0.0042), 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
 }
 
 function clarkSecond(ctx, center, radius, degrees, color, glow) {
@@ -728,22 +774,30 @@ function clarkSecond(ctx, center, radius, degrees, color, glow) {
   ctx.restore();
 }
 
-function clarkHub(ctx, center, radius, color, glow) {
-  const hub = radius * CLARK.hubRadius;
-  if (glow) {
-    ctx.save();
-    ctx.shadowColor = rgb(glow);
-    ctx.shadowBlur = radius * 0.03;
-    ctx.fillStyle = rgb(color);
-    ctx.beginPath();
-    ctx.arc(center, center, hub, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.fillStyle = rgb(color);
+function clarkNut(ctx, center, radius) {
+  const nut = radius * CLARK.nutRadius;
+  ctx.save();
+  ctx.translate(center + radius * 0.005, center + radius * 0.008);
+  ctx.fillStyle = "rgb(0 0 0 / 0.28)";
   ctx.beginPath();
-  ctx.arc(center, center, hub, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, nut * 0.95, nut * 0.8, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+  const grad = ctx.createRadialGradient(center - nut * 0.28, center - nut * 0.32, nut * 0.05, center, center, nut);
+  grad.addColorStop(0, "#F7F8F9");
+  grad.addColorStop(0.45, "#C5C8CC");
+  grad.addColorStop(1, "#7E8388");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(center, center, nut, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.beginPath();
+  ctx.arc(center - nut * 0.28, center - nut * 0.3, nut * 0.16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#5E646A";
+  ctx.lineWidth = Math.max(1, nut * 0.16);
+  ctx.stroke();
 }
 
 function prepareCanvas(canvas) {
