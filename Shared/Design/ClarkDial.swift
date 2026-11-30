@@ -11,8 +11,8 @@ struct ClarkDial: DialStyle {
         [.v], [.v, .i], [.v, .i, .i], [.v, .i, .i, .i],
         [.i, .x], [.x], [.x, .i]
     ]
-    private static let numeralCap: CGFloat = 0.17
-    private static let numeralCenter: CGFloat = 0.74
+    private static let numeralCap: CGFloat = 0.23
+    private static let numeralCenter: CGFloat = 0.745
 
     func drawFace(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
         let frame = ClarkFrame(rect)
@@ -59,8 +59,8 @@ struct ClarkDial: DialStyle {
         let hand = spec.monochrome ? Color.white : ink.hand.color
         let glow = spec.monochrome ? nil : ink.glow
         let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.012, dy: frame.radius * 0.02, blur: frame.radius * 0.018)
-        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.55, width: 0.05, tail: 0.045, color: hand, glow: glow, shadow: shadow)
-        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.82, width: 0.04, tail: 0.04, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.50, width: 0.06, tail: 0.07, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.72, width: 0.048, tail: 0.06, color: hand, glow: glow, shadow: shadow)
         if spec.showSeconds {
             second(in: &context, frame: frame, degrees: spec.angles.second, color: spec.monochrome ? .white : ink.second.color, glow: glow)
         }
@@ -70,8 +70,8 @@ struct ClarkDial: DialStyle {
     private func squares(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         for index in 0..<60 {
             let major = index % 5 == 0
-            let side = frame.radius * (major ? 0.03 : 0.022)
-            let dist = frame.radius * 0.95
+            let side = frame.radius * (major ? 0.022 : 0.016)
+            let dist = frame.radius * 0.90
             var mark = Path()
             mark.move(to: CGPoint(x: 0, y: -dist - side / 2))
             mark.addLine(to: CGPoint(x: side / 2, y: -dist))
@@ -145,19 +145,8 @@ struct ClarkDial: DialStyle {
     }
 
     private func lancePath(length: CGFloat, width: CGFloat, tail: CGFloat) -> Path {
-        let blunt = max(width * 0.9, length * 0.08)
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: -length))
-        path.addLine(to: CGPoint(x: width * 0.32, y: -length + blunt))
-        path.addLine(to: CGPoint(x: width * 0.48, y: -length * 0.22))
-        path.addLine(to: CGPoint(x: width * 0.50, y: 0))
-        path.addLine(to: CGPoint(x: width * 0.32, y: tail))
-        path.addLine(to: CGPoint(x: -width * 0.32, y: tail))
-        path.addLine(to: CGPoint(x: -width * 0.50, y: 0))
-        path.addLine(to: CGPoint(x: -width * 0.48, y: -length * 0.22))
-        path.addLine(to: CGPoint(x: -width * 0.32, y: -length + blunt))
-        path.closeSubpath()
-        return path
+        let corner = width * 0.06
+        return Path(roundedRect: CGRect(x: -width / 2, y: -length, width: width, height: length + tail), cornerRadius: corner)
     }
 
     private func second(in context: inout GraphicsContext, frame: ClarkFrame, degrees: Double, color: Color, glow: RGB?) {
@@ -178,7 +167,7 @@ struct ClarkDial: DialStyle {
     }
 
     private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?) {
-        let hub = frame.radius * 0.025
+        let hub = frame.radius * 0.024
         let rect = CGRect(x: frame.center.x - hub, y: frame.center.y - hub, width: hub * 2, height: hub * 2)
         if let glow {
             var halo = context
@@ -223,17 +212,17 @@ private enum TowerKind {
 }
 
 private enum TowerGlyph {
-    static let stem: CGFloat = 0.15
-    static let serif: CGFloat = 0.32
-    static let serifThick: CGFloat = 0.055
-    static let bracket: CGFloat = 0.05
-    static let vHalf: CGFloat = 0.34
-    static let vThick: CGFloat = 0.105
-    static let vSerif: CGFloat = 0.06
-    static let xHalf: CGFloat = 0.32
-    static let xThick: CGFloat = 0.095
-    static let xSerif: CGFloat = 0.08
-    static let gap: CGFloat = 0.038
+    static let stem: CGFloat = 0.19
+    static let serif: CGFloat = 0.28
+    static let serifThick: CGFloat = 0.05
+    static let bracket: CGFloat = 0.02
+    static let vHalf: CGFloat = 0.26
+    static let vThick: CGFloat = 0.16
+    static let vSerif: CGFloat = 0.028
+    static let xHalf: CGFloat = 0.27
+    static let xThick: CGFloat = 0.15
+    static let xSerif: CGFloat = 0.06
+    static let gap: CGFloat = 0.022
 
     static let i: [CGPoint] = {
         let s = stem / 2

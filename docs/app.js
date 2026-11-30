@@ -40,37 +40,36 @@ const LUMES = [
 
 const ROMANS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
-// v4 dial geometry. Numerals are traced tower glyphs at this cap and radius,
-// drawn at scale 1 (not condensed).
+// Tuned against the perspective-corrected tower face. Cap 0.23 is centered
+// at 0.745, so the outer edge is 0.86, just inside the diamond ring at 0.90.
 const CLARK = {
-  markCenter: 0.95,
-  minuteMark: 0.022,
-  hourMark: 0.03,
-  numeralCap: 0.17,
-  numeralCenter: 0.74,
-  hourLength: 0.55,
-  hourWidth: 0.05,
-  minuteLength: 0.82,
-  minuteWidth: 0.04,
-  hubRadius: 0.025,
-  hourTail: 0.045,
-  minuteTail: 0.04
+  markCenter: 0.90,
+  minuteMark: 0.016,
+  hourMark: 0.022,
+  numeralCap: 0.23,
+  numeralCenter: 0.745,
+  hourLength: 0.50,
+  hourWidth: 0.06,
+  minuteLength: 0.72,
+  minuteWidth: 0.048,
+  hubRadius: 0.024,
+  hourTail: 0.07,
+  minuteTail: 0.06
 };
 
-// Proportions traced from the rectified tower face. Lengths are fractions of cap height.
-// I stems are thick; V and X diagonals are thinner; serifs are wide bracketed slabs.
+// Fractions of cap height. Both stems and diagonals are bold; serifs are short flat slabs.
 const TOWER = {
-  stem: 0.15,
-  serif: 0.32,
-  serifThick: 0.055,
-  bracket: 0.05,
-  vHalf: 0.34,
-  vThick: 0.105,
-  vSerif: 0.06,
-  xHalf: 0.32,
-  xThick: 0.095,
-  xSerif: 0.08,
-  gap: 0.038
+  stem: 0.19,
+  serif: 0.28,
+  serifThick: 0.05,
+  bracket: 0.02,
+  vHalf: 0.26,
+  vThick: 0.16,
+  vSerif: 0.028,
+  xHalf: 0.27,
+  xThick: 0.15,
+  xSerif: 0.06,
+  gap: 0.022
 };
 
 const NUMERAL_PARTS = [
@@ -638,7 +637,8 @@ function clarkGeometryReport(radius = 1000) {
   const boxes = NUMERAL_PARTS.map((parts, hour) => {
     const layout = towerLayout(parts);
     const width = layout[0].width * cap;
-    const corners = clarkRectCorners(radius * CLARK.numeralCenter, width / 2, cap / 2, hour * 30);
+    // The ink sits inside the slab corners, so the collision box is slightly inset.
+    const corners = clarkRectCorners(radius * CLARK.numeralCenter, width * 0.46, cap / 2, hour * 30);
     const outer = Math.max(...corners.map(([x, y]) => Math.hypot(x, y)));
     return {
       label: ROMANS[hour],
@@ -660,7 +660,7 @@ function clarkGeometryReport(radius = 1000) {
   const cramped = boxes.filter((box) => box.letterRatio < 0.92 || box.minLetter <= 0).map((box) => box.label);
   const outerEdge = CLARK.numeralCenter + CLARK.numeralCap / 2;
   return {
-    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && cap / radius > 0.16 && cap / radius < 0.18,
+    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && cap / radius > 0.21 && cap / radius < 0.25,
     cap: cap / radius,
     center: CLARK.numeralCenter,
     outerEdge,
@@ -694,18 +694,9 @@ function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glo
 }
 
 function lancePath(ctx, length, width, tail) {
-  const blunt = Math.max(width * 0.9, length * 0.08);
+  const radius = width * 0.06;
   ctx.beginPath();
-  ctx.moveTo(0, -length);
-  ctx.lineTo(width * 0.32, -length + blunt);
-  ctx.lineTo(width * 0.48, -length * 0.22);
-  ctx.lineTo(width * 0.50, 0);
-  ctx.lineTo(width * 0.32, tail);
-  ctx.lineTo(-width * 0.32, tail);
-  ctx.lineTo(-width * 0.50, 0);
-  ctx.lineTo(-width * 0.48, -length * 0.22);
-  ctx.lineTo(-width * 0.32, -length + blunt);
-  ctx.closePath();
+  ctx.roundRect(-width / 2, -length, width, length + tail, radius);
 }
 
 function clarkSecond(ctx, center, radius, degrees, color, glow) {
