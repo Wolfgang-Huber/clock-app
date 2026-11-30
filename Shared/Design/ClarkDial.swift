@@ -167,17 +167,22 @@ struct ClarkDial: DialStyle {
         edge.translateBy(x: frame.center.x, y: frame.center.y)
         edge.rotate(by: .degrees(degrees))
         let ridgeW = W * 0.09
-        edge.fill(
-            Path(CGRect(x: -ridgeW / 2, y: -L, width: ridgeW, height: L + T)),
-            with: .color(ridge.color)
-        )
+        let taper = L * 0.14
+        var ridgePath = Path()
+        ridgePath.move(to: CGPoint(x: 0, y: -L))
+        ridgePath.addLine(to: CGPoint(x: ridgeW / 2, y: -L + taper))
+        ridgePath.addLine(to: CGPoint(x: ridgeW / 2, y: T))
+        ridgePath.addLine(to: CGPoint(x: -ridgeW / 2, y: T))
+        ridgePath.addLine(to: CGPoint(x: -ridgeW / 2, y: -L + taper))
+        ridgePath.closeSubpath()
+        edge.fill(ridgePath, with: .color(ridge.color))
     }
 
     private func prismHalf(length: CGFloat, width: CGFloat, tail: CGFloat, side: CGFloat) -> Path {
-        let slant = width * 0.42
+        let taper = length * 0.14
         var path = Path()
         path.move(to: CGPoint(x: 0, y: -length))
-        path.addLine(to: CGPoint(x: side * width / 2, y: -length + (side > 0 ? slant : slant * 0.12)))
+        path.addLine(to: CGPoint(x: side * width / 2, y: -length + taper))
         path.addLine(to: CGPoint(x: side * width / 2, y: tail))
         path.addLine(to: CGPoint(x: 0, y: tail))
         path.closeSubpath()
@@ -185,12 +190,13 @@ struct ClarkDial: DialStyle {
     }
 
     private func lancePath(length: CGFloat, width: CGFloat, tail: CGFloat) -> Path {
-        let slant = width * 0.42
+        let taper = length * 0.14
         var path = Path()
-        path.move(to: CGPoint(x: -width / 2, y: -length + slant * 0.12))
-        path.addLine(to: CGPoint(x: width / 2, y: -length + slant))
+        path.move(to: CGPoint(x: 0, y: -length))
+        path.addLine(to: CGPoint(x: width / 2, y: -length + taper))
         path.addLine(to: CGPoint(x: width / 2, y: tail))
         path.addLine(to: CGPoint(x: -width / 2, y: tail))
+        path.addLine(to: CGPoint(x: -width / 2, y: -length + taper))
         path.closeSubpath()
         return path
     }
