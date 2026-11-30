@@ -1,18 +1,17 @@
 import SwiftUI
 
-/// The Clark University tower clock. Numerals are the traced I, V, and X from the
-/// tower face, composed into the twelve hours. Hands and the mark radius match v4.
+/// The Clark University tower clock. Numerals are Cormorant Garamond SemiBold,
+/// the face whose thick/thin contrast and stem weight match the tower.
 struct ClarkDial: DialStyle {
     static let id = "clark"
     static let displayName = "Clark"
 
-    private static let parts: [[TowerKind]] = [
-        [.x, .i, .i], [.i], [.i, .i], [.i, .i, .i], [.i, .i, .i, .i],
-        [.v], [.v, .i], [.v, .i, .i], [.v, .i, .i, .i],
-        [.i, .x], [.x], [.x, .i]
-    ]
-    private static let numeralCap: CGFloat = 0.23
-    private static let numeralCenter: CGFloat = 0.745
+    private static let romans = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
+    private static let numeralCap: CGFloat = 0.205
+    private static let numeralCenter: CGFloat = 0.815
+    private static let numeralScale: CGFloat = 0.85
+    private static let capRatio: CGFloat = 0.625
+    private static let descentRatio: CGFloat = 0.287
 
     func drawFace(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
         let frame = ClarkFrame(rect)
@@ -59,8 +58,8 @@ struct ClarkDial: DialStyle {
         let hand = spec.monochrome ? Color.white : ink.hand.color
         let glow = spec.monochrome ? nil : ink.glow
         let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.012, dy: frame.radius * 0.02, blur: frame.radius * 0.018)
-        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.50, width: 0.06, tail: 0.07, color: hand, glow: glow, shadow: shadow)
-        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.72, width: 0.048, tail: 0.06, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.52, width: 0.065, tail: 0.04, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.74, width: 0.05, tail: 0.035, color: hand, glow: glow, shadow: shadow)
         if spec.showSeconds {
             second(in: &context, frame: frame, degrees: spec.angles.second, color: spec.monochrome ? .white : ink.second.color, glow: glow)
         }
@@ -70,8 +69,8 @@ struct ClarkDial: DialStyle {
     private func squares(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         for index in 0..<60 {
             let major = index % 5 == 0
-            let side = frame.radius * (major ? 0.022 : 0.016)
-            let dist = frame.radius * 0.90
+            let side = frame.radius * (major ? 0.024 : 0.016)
+            let dist = frame.radius * 0.962
             var mark = Path()
             mark.move(to: CGPoint(x: 0, y: -dist - side / 2))
             mark.addLine(to: CGPoint(x: side / 2, y: -dist))
@@ -88,25 +87,20 @@ struct ClarkDial: DialStyle {
     private func romans(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         let cap = frame.radius * Self.numeralCap
         let baseline = frame.radius * (Self.numeralCenter - Self.numeralCap / 2)
+        let fontSize = cap / Self.capRatio
+        let lineBottom = baseline - fontSize * Self.descentRatio
+        let font = Font.custom("CormorantGaramond-SemiBold", size: fontSize)
         for hour in 0..<12 {
-            let layout = TowerGlyph.layout(Self.parts[hour])
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(hour) * 30))
-            spun.translateBy(x: 0, y: -baseline)
-            for item in layout {
-                var shifted = spun
-                shifted.translateBy(x: item.shift * cap, y: 0)
-                for ring in item.kind.rings {
-                    var path = Path()
-                    for (index, point) in ring.enumerated() {
-                        let plotted = CGPoint(x: point.x * cap, y: -point.y * cap)
-                        if index == 0 { path.move(to: plotted) } else { path.addLine(to: plotted) }
-                    }
-                    path.closeSubpath()
-                    shifted.fill(path, with: .color(color))
-                }
-            }
+            spun.translateBy(x: 0, y: -lineBottom)
+            spun.scaleBy(x: Self.numeralScale, y: 1)
+            spun.draw(
+                Text(Self.romans[hour]).font(font).foregroundStyle(color),
+                at: .zero,
+                anchor: .bottom
+            )
         }
     }
 
@@ -145,8 +139,17 @@ struct ClarkDial: DialStyle {
     }
 
     private func lancePath(length: CGFloat, width: CGFloat, tail: CGFloat) -> Path {
-        let corner = width * 0.06
-        return Path(roundedRect: CGRect(x: -width / 2, y: -length, width: width, height: length + tail), cornerRadius: corner)
+        let point = min(width * 0.42, length * 0.05)
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: -length))
+        path.addLine(to: CGPoint(x: width * 0.36, y: -length + point))
+        path.addLine(to: CGPoint(x: width / 2, y: -length + point * 1.7))
+        path.addLine(to: CGPoint(x: width / 2, y: tail))
+        path.addLine(to: CGPoint(x: -width / 2, y: tail))
+        path.addLine(to: CGPoint(x: -width / 2, y: -length + point * 1.7))
+        path.addLine(to: CGPoint(x: -width * 0.36, y: -length + point))
+        path.closeSubpath()
+        return path
     }
 
     private func second(in context: inout GraphicsContext, frame: ClarkFrame, degrees: Double, color: Color, glow: RGB?) {
@@ -167,7 +170,7 @@ struct ClarkDial: DialStyle {
     }
 
     private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?) {
-        let hub = frame.radius * 0.024
+        let hub = frame.radius * 0.026
         let rect = CGRect(x: frame.center.x - hub, y: frame.center.y - hub, width: hub * 2, height: hub * 2)
         if let glow {
             var halo = context
