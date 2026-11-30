@@ -718,27 +718,36 @@ function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glo
   ctx.rotate(theta);
   ctx.fillStyle = rgb(ridge);
   const ridgeW = W * 0.09;
-  ctx.fillRect(-ridgeW / 2, -L, ridgeW, L + T);
+  const taper = L * 0.14;
+  ctx.beginPath();
+  ctx.moveTo(0, -L);
+  ctx.lineTo(ridgeW / 2, -L + taper);
+  ctx.lineTo(ridgeW / 2, T);
+  ctx.lineTo(-ridgeW / 2, T);
+  ctx.lineTo(-ridgeW / 2, -L + taper);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 
 function prismHalf(ctx, length, width, tail, side) {
-  const slant = width * 0.42;
+  const taper = length * 0.14;
   ctx.beginPath();
   ctx.moveTo(0, -length);
-  ctx.lineTo(side * width / 2, -length + (side > 0 ? slant : slant * 0.12));
+  ctx.lineTo(side * width / 2, -length + taper);
   ctx.lineTo(side * width / 2, tail);
   ctx.lineTo(0, tail);
   ctx.closePath();
 }
 
 function lancePath(ctx, length, width, tail) {
-  const slant = width * 0.42;
+  const taper = length * 0.14;
   ctx.beginPath();
-  ctx.moveTo(-width / 2, -length + slant * 0.12);
-  ctx.lineTo(width / 2, -length + slant);
+  ctx.moveTo(0, -length);
+  ctx.lineTo(width / 2, -length + taper);
   ctx.lineTo(width / 2, tail);
   ctx.lineTo(-width / 2, tail);
+  ctx.lineTo(-width / 2, -length + taper);
   ctx.closePath();
 }
 
