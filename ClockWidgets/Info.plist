@@ -22,8 +22,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>CormorantGaramond-SemiBold.ttf</string>
-		<string>Fonts/CormorantGaramond-SemiBold.ttf</string>
+		<string>CormorantGaramond-Bold.ttf</string>
+		<string>Fonts/CormorantGaramond-Bold.ttf</string>
 	</array>
 	<key>NSExtension</key>
 	<dict>

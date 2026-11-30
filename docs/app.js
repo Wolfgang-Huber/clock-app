@@ -40,22 +40,23 @@ const LUMES = [
 
 const ROMANS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
-// Cormorant Garamond SemiBold. Stem is about 0.145 of the cap, with a thick
-// left stroke and a thin right stroke. Cap 0.205 is centered at 0.815 so the
-// outer edge is 0.917 and the wide serifs stay just inside the diamonds at 0.97.
+// Cormorant Garamond Bold. Cap 0.216 is centered at 0.809 so the outer edge
+// stays 0.917, just inside the diamonds. Tracking pulls the serifs of IIII
+// and VIII almost together without widening the block into its neighbors.
 const CLARK = {
   markCenter: 0.962,
   minuteMark: 0.016,
   hourMark: 0.024,
-  numeralCap: 0.205,
-  numeralCenter: 0.815,
-  numeralScale: 0.85,
+  numeralCap: 0.216,
+  numeralCenter: 0.809,
+  numeralScale: 0.90,
+  numeralTracking: -0.072,
   capRatio: 0.625,
   hourLength: 0.52,
-  hourWidth: 0.065,
-  minuteLength: 0.74,
-  minuteWidth: 0.05,
-  hubRadius: 0.026,
+  hourWidth: 0.085,
+  minuteLength: 0.713,
+  minuteWidth: 0.065,
+  hubRadius: 0.032,
   hourTail: 0.04,
   minuteTail: 0.035
 };
@@ -567,9 +568,10 @@ function clarkNumerals(ctx, center, radius, color) {
   const baseline = radius * (CLARK.numeralCenter - CLARK.numeralCap / 2);
   const size = cap / CLARK.capRatio;
   ctx.fillStyle = rgb(color);
-  ctx.font = `560 ${size}px "Cormorant Garamond", "CormorantGaramond-SemiBold", serif`;
+  ctx.font = `700 ${size}px "Cormorant Garamond", "CormorantGaramond-Bold", serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
+  ctx.letterSpacing = `${CLARK.numeralTracking}em`;
   for (let hour = 0; hour < 12; hour += 1) {
     ctx.save();
     ctx.translate(center, center);
@@ -635,7 +637,8 @@ function clarkGeometryReport(radius = 1000) {
   const markInner = radius * (CLARK.markCenter - CLARK.hourMark / 2);
   const probe = document.createElement("canvas").getContext("2d");
   const size = cap / CLARK.capRatio;
-  probe.font = `560 ${size}px "Cormorant Garamond", "CormorantGaramond-SemiBold", serif`;
+  probe.font = `700 ${size}px "Cormorant Garamond", "CormorantGaramond-Bold", serif`;
+  probe.letterSpacing = `${CLARK.numeralTracking}em`;
   const boxes = ROMANS.map((label, hour) => {
     const measured = probe.measureText(label);
     const width = (measured.actualBoundingBoxLeft + measured.actualBoundingBoxRight) * CLARK.numeralScale;
@@ -1437,7 +1440,7 @@ bind();
 showHint();
 requestWakeLock();
 
-const clarkFontReady = new FontFace("Cormorant Garamond", "url(fonts/CormorantGaramond-SemiBold.ttf)", { weight: "560", style: "normal" })
+const clarkFontReady = new FontFace("Cormorant Garamond", "url(fonts/CormorantGaramond-Bold.ttf)", { weight: "700", style: "normal" })
   .load()
   .then((face) => {
     document.fonts.add(face);
