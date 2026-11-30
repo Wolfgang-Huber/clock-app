@@ -1,19 +1,18 @@
 import SwiftUI
 
-/// The Clark University tower clock: matte face, radial Cinzel Romans (IIII at 4),
-/// square minute marks, and flat black hands. No bricks, no stone.
-/// Geometry matches the Clark branch of `docs/app.js`. Lengths are fractions of the dial radius.
+/// The Clark University tower clock. Numerals are the traced I, V, and X from the
+/// tower face, composed into the twelve hours. Hands and the mark radius match v4.
 struct ClarkDial: DialStyle {
     static let id = "clark"
     static let displayName = "Clark"
 
-    private static let romans = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
-    /// Cinzel Bold cap height is 0.70 em. `numeralWidth` keeps VIII clear of VII and IX.
-    private static let capToEm: CGFloat = 0.70
-    private static let descentToEm: CGFloat = 0.372
-    private static let numeralCap: CGFloat = 0.22
-    private static let numeralCenter: CGFloat = 0.755
-    private static let numeralWidth: CGFloat = 0.64
+    private static let parts: [[TowerKind]] = [
+        [.x, .i, .i], [.i], [.i, .i], [.i, .i, .i], [.i, .i, .i, .i],
+        [.v], [.v, .i], [.v, .i, .i], [.v, .i, .i, .i],
+        [.i, .x], [.x], [.x, .i]
+    ]
+    private static let numeralCap: CGFloat = 0.17
+    private static let numeralCenter: CGFloat = 0.74
 
     func drawFace(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
         let frame = ClarkFrame(rect)
@@ -60,20 +59,25 @@ struct ClarkDial: DialStyle {
         let hand = spec.monochrome ? Color.white : ink.hand.color
         let glow = spec.monochrome ? nil : ink.glow
         let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.012, dy: frame.radius * 0.02, blur: frame.radius * 0.018)
-        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.58, width: 0.055, tail: 0.11, color: hand, glow: glow, shadow: shadow)
-        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.80, width: 0.046, tail: 0.13, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.55, width: 0.05, tail: 0.045, color: hand, glow: glow, shadow: shadow)
+        lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.82, width: 0.04, tail: 0.04, color: hand, glow: glow, shadow: shadow)
         if spec.showSeconds {
             second(in: &context, frame: frame, degrees: spec.angles.second, color: spec.monochrome ? .white : ink.second.color, glow: glow)
         }
-        hub(in: &context, frame: frame, color: hand, glow: glow, brass: glow == nil && !spec.monochrome)
+        hub(in: &context, frame: frame, color: hand, glow: glow)
     }
 
     private func squares(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         for index in 0..<60 {
             let major = index % 5 == 0
-            let side = frame.radius * (major ? 0.024 : 0.018)
-            let dist = frame.radius * 0.905
-            let mark = Path(CGRect(x: -side / 2, y: -dist - side / 2, width: side, height: side))
+            let side = frame.radius * (major ? 0.03 : 0.022)
+            let dist = frame.radius * 0.95
+            var mark = Path()
+            mark.move(to: CGPoint(x: 0, y: -dist - side / 2))
+            mark.addLine(to: CGPoint(x: side / 2, y: -dist))
+            mark.addLine(to: CGPoint(x: 0, y: -dist + side / 2))
+            mark.addLine(to: CGPoint(x: -side / 2, y: -dist))
+            mark.closeSubpath()
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(index) * 6))
@@ -82,21 +86,27 @@ struct ClarkDial: DialStyle {
     }
 
     private func romans(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
-        let fontSize = frame.radius * Self.numeralCap / Self.capToEm
+        let cap = frame.radius * Self.numeralCap
         let baseline = frame.radius * (Self.numeralCenter - Self.numeralCap / 2)
-        let lineBottom = baseline - fontSize * Self.descentToEm
         for hour in 0..<12 {
-            let resolved = context.resolve(
-                Text(Self.romans[hour])
-                    .font(.custom("Cinzel-Bold", size: fontSize))
-                    .foregroundStyle(color)
-            )
+            let layout = TowerGlyph.layout(Self.parts[hour])
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(hour) * 30))
-            spun.translateBy(x: 0, y: -lineBottom)
-            spun.scaleBy(x: Self.numeralWidth, y: 1)
-            spun.draw(resolved, at: .zero, anchor: .bottom)
+            spun.translateBy(x: 0, y: -baseline)
+            for item in layout {
+                var shifted = spun
+                shifted.translateBy(x: item.shift * cap, y: 0)
+                for ring in item.kind.rings {
+                    var path = Path()
+                    for (index, point) in ring.enumerated() {
+                        let plotted = CGPoint(x: point.x * cap, y: -point.y * cap)
+                        if index == 0 { path.move(to: plotted) } else { path.addLine(to: plotted) }
+                    }
+                    path.closeSubpath()
+                    shifted.fill(path, with: .color(color))
+                }
+            }
         }
     }
 
@@ -135,9 +145,19 @@ struct ClarkDial: DialStyle {
     }
 
     private func lancePath(length: CGFloat, width: CGFloat, tail: CGFloat) -> Path {
-        let corner = min(width * 0.18, length * 0.04)
-        let rect = CGRect(x: -width / 2, y: -length, width: width, height: length + tail)
-        return Path(roundedRect: rect, cornerRadius: corner)
+        let blunt = max(width * 0.9, length * 0.08)
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: -length))
+        path.addLine(to: CGPoint(x: width * 0.32, y: -length + blunt))
+        path.addLine(to: CGPoint(x: width * 0.48, y: -length * 0.22))
+        path.addLine(to: CGPoint(x: width * 0.50, y: 0))
+        path.addLine(to: CGPoint(x: width * 0.32, y: tail))
+        path.addLine(to: CGPoint(x: -width * 0.32, y: tail))
+        path.addLine(to: CGPoint(x: -width * 0.50, y: 0))
+        path.addLine(to: CGPoint(x: -width * 0.48, y: -length * 0.22))
+        path.addLine(to: CGPoint(x: -width * 0.32, y: -length + blunt))
+        path.closeSubpath()
+        return path
     }
 
     private func second(in context: inout GraphicsContext, frame: ClarkFrame, degrees: Double, color: Color, glow: RGB?) {
@@ -157,21 +177,13 @@ struct ClarkDial: DialStyle {
         sharp.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: max(0.8, frame.radius * 0.008), lineCap: .round))
     }
 
-    private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?, brass: Bool) {
-        let hub = frame.radius * 0.028
+    private func hub(in context: inout GraphicsContext, frame: ClarkFrame, color: Color, glow: RGB?) {
+        let hub = frame.radius * 0.025
         let rect = CGRect(x: frame.center.x - hub, y: frame.center.y - hub, width: hub * 2, height: hub * 2)
         if let glow {
             var halo = context
             halo.addFilter(.blur(radius: frame.radius * 0.03))
             halo.fill(Path(ellipseIn: rect), with: .color(glow.color))
-            return
-        }
-        if brass {
-            context.fill(Path(ellipseIn: rect), with: .color(Color(red: 0.776, green: 0.631, blue: 0.353)))
-            let pupil = hub * 0.42
-            let pin = CGRect(x: frame.center.x - pupil, y: frame.center.y - pupil, width: pupil * 2, height: pupil * 2)
-            context.fill(Path(ellipseIn: pin), with: .color(color))
-            return
         }
         context.fill(Path(ellipseIn: rect), with: .color(color))
     }
@@ -195,5 +207,135 @@ private struct ClarkFrame {
 
     var circle: CGRect {
         CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+    }
+}
+
+private enum TowerKind {
+    case i, v, x
+
+    var rings: [[CGPoint]] {
+        switch self {
+        case .i: return [TowerGlyph.i]
+        case .v: return [TowerGlyph.v]
+        case .x: return TowerGlyph.x
+        }
+    }
+}
+
+private enum TowerGlyph {
+    static let stem: CGFloat = 0.15
+    static let serif: CGFloat = 0.32
+    static let serifThick: CGFloat = 0.055
+    static let bracket: CGFloat = 0.05
+    static let vHalf: CGFloat = 0.34
+    static let vThick: CGFloat = 0.105
+    static let vSerif: CGFloat = 0.06
+    static let xHalf: CGFloat = 0.32
+    static let xThick: CGFloat = 0.095
+    static let xSerif: CGFloat = 0.08
+    static let gap: CGFloat = 0.038
+
+    static let i: [CGPoint] = {
+        let s = stem / 2
+        let w = serif / 2
+        let t = serifThick
+        let b = bracket
+        return [
+            CGPoint(x: -w, y: 0), CGPoint(x: w, y: 0), CGPoint(x: w, y: t),
+            CGPoint(x: s, y: t + b), CGPoint(x: s, y: 1 - (t + b)),
+            CGPoint(x: w, y: 1 - t), CGPoint(x: w, y: 1),
+            CGPoint(x: -w, y: 1), CGPoint(x: -w, y: 1 - t),
+            CGPoint(x: -s, y: 1 - (t + b)), CGPoint(x: -s, y: t + b),
+            CGPoint(x: -w, y: t)
+        ]
+    }()
+
+    static var v: [CGPoint] {
+        let yTop = 1 - serifThick
+        let yBot: CGFloat = 0.02
+        let left = offset(x0: -vHalf, y0: yTop, x1: 0, y1: yBot, thick: vThick)
+        let right = offset(x0: vHalf, y0: yTop, x1: 0, y1: yBot, thick: vThick)
+        let serif = vSerif
+        return [
+            CGPoint(x: left.d.x - serif, y: 1),
+            CGPoint(x: left.d.x - serif, y: yTop),
+            left.d,
+            CGPoint(x: 0, y: yBot - vThick * 0.15),
+            right.a,
+            CGPoint(x: right.a.x + serif, y: yTop),
+            CGPoint(x: right.a.x + serif, y: 1),
+            CGPoint(x: right.d.x, y: 1),
+            right.d, right.c, left.b, left.a,
+            CGPoint(x: left.a.x, y: 1)
+        ]
+    }
+
+    static var x: [[CGPoint]] {
+        let t = serifThick
+        let fall = bar(x0: -xHalf, y0: 1 - t, x1: xHalf, y1: t, thick: xThick)
+        let rise = bar(x0: -xHalf, y0: t, x1: xHalf, y1: 1 - t, thick: xThick)
+        return [fall, rise, cap(x: -xHalf, y: 1, dir: -1), cap(x: xHalf, y: 0, dir: 1), cap(x: -xHalf, y: 0, dir: 1), cap(x: xHalf, y: 1, dir: -1)]
+    }
+
+    static func bar(x0: CGFloat, y0: CGFloat, x1: CGFloat, y1: CGFloat, thick: CGFloat) -> [CGPoint] {
+        let quad = offset(x0: x0, y0: y0, x1: x1, y1: y1, thick: thick)
+        return [quad.a, quad.b, quad.c, quad.d]
+    }
+
+    static func cap(x: CGFloat, y: CGFloat, dir: CGFloat) -> [CGPoint] {
+        let half = xSerif / 2
+        return [
+            CGPoint(x: x - half, y: y),
+            CGPoint(x: x + half, y: y),
+            CGPoint(x: x + half, y: y + dir * serifThick),
+            CGPoint(x: x - half, y: y + dir * serifThick)
+        ]
+    }
+
+    struct Quad {
+        var a, b, c, d: CGPoint
+    }
+
+    static func offset(x0: CGFloat, y0: CGFloat, x1: CGFloat, y1: CGFloat, thick: CGFloat) -> Quad {
+        let dx = x1 - x0
+        let dy = y1 - y0
+        let len = max(1e-6, hypot(dx, dy))
+        let px = (-dy / len) * (thick / 2)
+        let py = (dx / len) * (thick / 2)
+        return Quad(
+            a: CGPoint(x: x0 + px, y: y0 + py),
+            b: CGPoint(x: x1 + px, y: y1 + py),
+            c: CGPoint(x: x1 - px, y: y1 - py),
+            d: CGPoint(x: x0 - px, y: y0 - py)
+        )
+    }
+
+    struct Placed {
+        var kind: TowerKind
+        var shift: CGFloat
+    }
+
+    static func layout(_ parts: [TowerKind]) -> [Placed] {
+        var cursor: CGFloat = 0
+        var placed: [(TowerKind, CGFloat)] = []
+        for kind in parts {
+            let bounds = boundsOf(kind)
+            placed.append((kind, cursor - bounds.0))
+            cursor += bounds.1 - bounds.0 + gap
+        }
+        let width = cursor - gap
+        return placed.map { Placed(kind: $0.0, shift: $0.1 - width / 2) }
+    }
+
+    static func boundsOf(_ kind: TowerKind) -> (CGFloat, CGFloat) {
+        var left = CGFloat.greatestFiniteMagnitude
+        var right = -CGFloat.greatestFiniteMagnitude
+        for ring in kind.rings {
+            for point in ring {
+                left = min(left, point.x)
+                right = max(right, point.x)
+            }
+        }
+        return (left, right)
     }
 }

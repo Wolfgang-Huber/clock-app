@@ -19,12 +19,11 @@ try {
   await page.evaluate(() => document.fonts.ready);
   const report = await page.evaluate(async () => {
     await document.fonts.ready;
-    const loaded = document.fonts.check("700 64px Cinzel");
     const geometry = clarkGeometryReport(1000);
-    return { loaded, ...geometry };
+    return geometry;
   });
   console.log(JSON.stringify(report, null, 2));
-  if (!report.loaded || !report.ok) process.exitCode = 1;
+  if (!report.ok) process.exitCode = 1;
 } finally {
   await browser.close();
 }
