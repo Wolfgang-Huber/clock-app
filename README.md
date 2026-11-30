@@ -101,7 +101,7 @@ The name under the icon is `CFBundleDisplayName` in both:
 - `ClockApp/Info.plist`
 - `ClockWidgets/Info.plist`
 
-Settings reads that display name from the bundle. The default face is the Clark dial (`Shared/Design/ClarkDial.swift`): radial Cormorant Garamond Bold numerals with the tower’s thick-and-thin contrast, diamond minute marks, and flat bar hands. Meridian remains a second edition.
+Settings reads that display name from the bundle. The default face is the Clark dial (`Shared/Design/ClarkDial.swift`): radial Cormorant Garamond Bold numerals with the tower’s thick-and-thin contrast, diamond hour marks, square minute marks, and bevelled prism hands. Meridian remains a second edition.
 
 ## Layout
 

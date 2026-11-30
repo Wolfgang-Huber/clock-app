@@ -1,5 +1,5 @@
 /* App shell cache. Paths are relative to this file so GitHub Pages /clock-app/ works. */
-const CACHE = "clock-app-v9";
+const CACHE = "clock-app-v10";
 
 const ASSETS = [
   "./",
