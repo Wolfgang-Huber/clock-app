@@ -1,18 +1,18 @@
 import SwiftUI
-import UIKit
 
-/// The Clark University tower clock. Numerals are Cormorant Garamond Bold,
-/// condensed, with a continuous serif bar and a slight radial splay.
+/// The Clark University tower clock. Numerals are the v9 Cormorant setting.
+/// Hands are a matte charcoal prism with a steel center nut.
 struct ClarkDial: DialStyle {
     static let id = "clark"
     static let displayName = "Clark"
 
     private static let romans = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
-    private static let numeralCap: CGFloat = 0.24
-    private static let numeralCenter: CGFloat = 0.797
-    private static let numeralScale: CGFloat = 0.78
-    private static let numeralTracking: CGFloat = -0.13
+    private static let numeralCap: CGFloat = 0.216
+    private static let numeralCenter: CGFloat = 0.809
+    private static let numeralScale: CGFloat = 0.90
+    private static let numeralTracking: CGFloat = -0.072
     private static let capRatio: CGFloat = 0.625
+    private static let descentRatio: CGFloat = 0.287
 
     func drawFace(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
         let frame = ClarkFrame(rect)
@@ -58,9 +58,10 @@ struct ClarkDial: DialStyle {
         let ink = DialInk.resolve(spec)
         let hand = spec.monochrome ? RGB(hex: 0xFFFFFF) : ink.hand
         let glow = spec.monochrome ? nil : ink.glow
-        let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.016, dy: frame.radius * 0.026, blur: frame.radius * 0.02)
+        let shadow = spec.isNight || spec.monochrome ? nil : ClarkShadow(dx: frame.radius * 0.02, dy: frame.radius * 0.032, blur: frame.radius * 0.034)
         lance(in: &context, frame: frame, degrees: spec.angles.hour, length: 0.58, width: 0.086, tail: 0.20, color: hand, glow: glow, shadow: shadow)
         lance(in: &context, frame: frame, degrees: spec.angles.minute, length: 0.80, width: 0.086, tail: 0.20, color: hand, glow: glow, shadow: shadow)
+        rivets(in: &context, frame: frame, degrees: spec.angles.minute)
         if spec.showSeconds {
             second(in: &context, frame: frame, degrees: spec.angles.second, color: spec.monochrome ? .white : ink.second.color, glow: glow)
         }
@@ -73,15 +74,11 @@ struct ClarkDial: DialStyle {
             let side = frame.radius * (major ? 0.024 : 0.016)
             let dist = frame.radius * 0.962
             var mark = Path()
-            if major {
-                mark.move(to: CGPoint(x: 0, y: -dist - side / 2))
-                mark.addLine(to: CGPoint(x: side / 2, y: -dist))
-                mark.addLine(to: CGPoint(x: 0, y: -dist + side / 2))
-                mark.addLine(to: CGPoint(x: -side / 2, y: -dist))
-                mark.closeSubpath()
-            } else {
-                mark.addRect(CGRect(x: -side / 2, y: -dist - side / 2, width: side, height: side))
-            }
+            mark.move(to: CGPoint(x: 0, y: -dist - side / 2))
+            mark.addLine(to: CGPoint(x: side / 2, y: -dist))
+            mark.addLine(to: CGPoint(x: 0, y: -dist + side / 2))
+            mark.addLine(to: CGPoint(x: -side / 2, y: -dist))
+            mark.closeSubpath()
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(index) * 6))
@@ -92,28 +89,23 @@ struct ClarkDial: DialStyle {
     private func romans(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         let cap = frame.radius * Self.numeralCap
         let baseline = frame.radius * (Self.numeralCenter - Self.numeralCap / 2)
-        let capPx = max(48, cap.rounded())
+        let fontSize = cap / Self.capRatio
+        let lineBottom = baseline - fontSize * Self.descentRatio
+        let font = Font.custom("CormorantGaramond-Bold", size: fontSize)
         for hour in 0..<12 {
-            guard let image = ClarkPlate.image(
-                Self.romans[hour],
-                cap: capPx,
-                color: color,
-                scale: Self.numeralScale,
-                tracking: Self.numeralTracking,
-                capRatio: Self.capRatio,
-                serifBar: 0.045,
-                serifBridge: 0.30,
-                outerRadius: Self.numeralCenter + Self.numeralCap / 2,
-                innerRadius: Self.numeralCenter - Self.numeralCap / 2,
-                midRadius: Self.numeralCenter
-            ) else { continue }
-            let height = cap
-            let width = height * CGFloat(image.width) / CGFloat(image.height)
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(hour) * 30))
-            spun.translateBy(x: 0, y: -baseline)
-            spun.draw(Image(decorative: image, scale: 1), in: CGRect(x: -width / 2, y: -height, width: width, height: height))
+            spun.translateBy(x: 0, y: -lineBottom)
+            spun.scaleBy(x: Self.numeralScale, y: 1)
+            spun.draw(
+                Text(Self.romans[hour])
+                    .font(font)
+                    .tracking(fontSize * Self.numeralTracking)
+                    .foregroundStyle(color),
+                at: .zero,
+                anchor: .bottom
+            )
         }
     }
 
@@ -134,16 +126,17 @@ struct ClarkDial: DialStyle {
         let body = lancePath(length: L, width: W, tail: T)
         let theta = degrees * .pi / 180
         let lightOnLeft = -cos(theta) * -0.55 + -sin(theta) * -0.84 > 0
-        let light = color.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.34)
-        let dark = color.mixed(toward: RGB(hex: 0x000000), amount: 0.72)
-        let ridge = color.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.5)
+        let darkMetal = color.luminance < 0.4
+        let light = darkMetal ? RGB(hex: 0x2A2C2E) : color.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.1)
+        let dark = darkMetal ? RGB(hex: 0x1A1B1C) : color.mixed(toward: RGB(hex: 0x000000), amount: 0.16)
+        let ridge = darkMetal ? RGB(hex: 0x3C3E40) : color.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.18)
         if let shadow {
             var shade = context
             shade.translateBy(x: frame.center.x + shadow.dx, y: frame.center.y + shadow.dy)
             shade.rotate(by: .degrees(degrees))
             shade.addFilter(.blur(radius: shadow.blur))
-            shade.opacity = 0.22
-            shade.fill(body, with: .color(.black))
+            shade.opacity = 0.55
+            shade.fill(body, with: .color(RGB(hex: 0xC5C9CD).color))
         }
         if let glow {
             var halo = context
@@ -158,7 +151,7 @@ struct ClarkDial: DialStyle {
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(degrees))
             let half = prismHalf(length: L, width: W, tail: T, side: side)
-            let lifted = tone.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.18)
+            let lifted = tone.mixed(toward: RGB(hex: 0xFFFFFF), amount: 0.05)
             spun.fill(
                 half,
                 with: .linearGradient(
@@ -181,29 +174,39 @@ struct ClarkDial: DialStyle {
     }
 
     private func prismHalf(length: CGFloat, width: CGFloat, tail: CGFloat, side: CGFloat) -> Path {
-        let ease = width * 0.055
-        let tipShift = side > 0 ? ease * 1.4 : ease * 0.35
+        let slant = width * 0.42
         var path = Path()
-        path.move(to: CGPoint(x: 0, y: -length + ease * 0.2))
-        path.addLine(to: CGPoint(x: side * width / 2, y: -length + tipShift))
-        path.addLine(to: CGPoint(x: side * width / 2, y: tail - ease * 0.2))
-        path.addLine(to: CGPoint(x: side * width * 0.35, y: tail))
+        path.move(to: CGPoint(x: 0, y: -length))
+        path.addLine(to: CGPoint(x: side * width / 2, y: -length + (side > 0 ? slant : slant * 0.12)))
+        path.addLine(to: CGPoint(x: side * width / 2, y: tail))
         path.addLine(to: CGPoint(x: 0, y: tail))
         path.closeSubpath()
         return path
     }
 
     private func lancePath(length: CGFloat, width: CGFloat, tail: CGFloat) -> Path {
-        let ease = width * 0.055
+        let slant = width * 0.42
         var path = Path()
-        path.move(to: CGPoint(x: -width / 2, y: -length + ease * 0.35))
-        path.addLine(to: CGPoint(x: width / 2, y: -length + ease * 1.4))
-        path.addLine(to: CGPoint(x: width / 2, y: tail - ease * 0.2))
-        path.addLine(to: CGPoint(x: width * 0.35, y: tail))
-        path.addLine(to: CGPoint(x: -width * 0.35, y: tail))
-        path.addLine(to: CGPoint(x: -width / 2, y: tail - ease * 0.2))
+        path.move(to: CGPoint(x: -width / 2, y: -length + slant * 0.12))
+        path.addLine(to: CGPoint(x: width / 2, y: -length + slant))
+        path.addLine(to: CGPoint(x: width / 2, y: tail))
+        path.addLine(to: CGPoint(x: -width / 2, y: tail))
         path.closeSubpath()
         return path
+    }
+
+    private func rivets(in context: inout GraphicsContext, frame: ClarkFrame, degrees: Double) {
+        var spun = context
+        spun.translateBy(x: frame.center.x, y: frame.center.y)
+        spun.rotate(by: .degrees(degrees))
+        let dot = frame.radius * 0.0042
+        for distance in [0.058, 0.098, -0.064] {
+            let y = -CGFloat(distance) * frame.radius
+            spun.fill(
+                Path(ellipseIn: CGRect(x: -dot, y: y - dot, width: dot * 2, height: dot * 2)),
+                with: .color(RGB(hex: 0x141516).color)
+            )
+        }
     }
 
     private func second(in context: inout GraphicsContext, frame: ClarkFrame, degrees: Double, color: Color, glow: RGB?) {
@@ -224,7 +227,7 @@ struct ClarkDial: DialStyle {
     }
 
     private func nut(in context: inout GraphicsContext, frame: ClarkFrame) {
-        let nut = frame.radius * 0.024
+        let nut = frame.radius * 0.016
         let center = frame.center
         var shade = context
         shade.translateBy(x: frame.radius * 0.005, y: frame.radius * 0.008)
@@ -237,10 +240,9 @@ struct ClarkDial: DialStyle {
             Path(ellipseIn: rect),
             with: .radialGradient(
                 Gradient(colors: [
-                    RGB(hex: 0xFFF4C8).color,
-                    RGB(hex: 0xE4C56A).color,
-                    RGB(hex: 0xA8843C).color,
-                    RGB(hex: 0x5C4016).color
+                    RGB(hex: 0xF7F8F9).color,
+                    RGB(hex: 0xC5C8CC).color,
+                    RGB(hex: 0x7E8388).color
                 ]),
                 center: CGPoint(x: center.x - nut * 0.35, y: center.y - nut * 0.42),
                 startRadius: nut * 0.08,
@@ -249,228 +251,13 @@ struct ClarkDial: DialStyle {
         )
         context.stroke(
             Path(ellipseIn: rect),
-            with: .color(RGB(hex: 0x5A3E16).color),
+            with: .color(RGB(hex: 0x5E646A).color),
             style: StrokeStyle(lineWidth: max(1, nut * 0.16))
         )
         let glint = nut * 0.56
         context.fill(
             Path(ellipseIn: CGRect(x: center.x - nut * 0.32 - glint / 2, y: center.y - nut * 0.36 - glint / 2, width: glint, height: glint)),
-            with: .color(RGB(hex: 0xFFF8D8).color)
-        )
-    }
-}
-
-/// Raster numerals: condensed Cormorant, a thin bar across short serif gaps, then a radial splay.
-private enum ClarkPlate {
-    private static var cache: [String: CGImage] = [:]
-
-    static func image(
-        _ label: String,
-        cap: CGFloat,
-        color: Color,
-        scale: CGFloat,
-        tracking: CGFloat,
-        capRatio: CGFloat,
-        serifBar: CGFloat,
-        serifBridge: CGFloat,
-        outerRadius: CGFloat,
-        innerRadius: CGFloat,
-        midRadius: CGFloat
-    ) -> CGImage? {
-        let ui = UIColor(color)
-        var red: CGFloat = 0
-        var green: CGFloat = 0
-        var blue: CGFloat = 0
-        var alpha: CGFloat = 0
-        ui.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        let key = "\(label)-\(Int(cap))-\(Int(red * 255))-\(Int(green * 255))-\(Int(blue * 255))"
-        if let hit = cache[key] { return hit }
-        guard let rendered = render(
-            label,
-            cap: cap,
-            red: red, green: green, blue: blue, alpha: alpha,
-            scale: scale,
-            tracking: tracking,
-            capRatio: capRatio,
-            serifBar: serifBar,
-            serifBridge: serifBridge,
-            outerRadius: outerRadius,
-            innerRadius: innerRadius,
-            midRadius: midRadius
-        ) else { return nil }
-        cache[key] = rendered
-        return rendered
-    }
-
-    private static func render(
-        _ label: String,
-        cap: CGFloat,
-        red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat,
-        scale: CGFloat,
-        tracking: CGFloat,
-        capRatio: CGFloat,
-        serifBar: CGFloat,
-        serifBridge: CGFloat,
-        outerRadius: CGFloat,
-        innerRadius: CGFloat,
-        midRadius: CGFloat
-    ) -> CGImage? {
-        let fontSize = cap / capRatio
-        let font = UIFont(name: "CormorantGaramond-Bold", size: fontSize) ?? UIFont.systemFont(ofSize: fontSize, weight: .bold)
-        let text = NSAttributedString(string: label, attributes: [
-            .font: font,
-            .kern: fontSize * tracking,
-            .foregroundColor: UIColor.black
-        ])
-        let bounds = text.boundingRect(with: CGSize(width: 4000, height: 800), options: [.usesLineFragmentOrigin], context: nil)
-        let pad = fontSize * 0.25
-        let srcW = max(8, Int(ceil(bounds.width + pad * 2)))
-        let srcH = max(8, Int(ceil(fontSize * 1.6)))
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        let source = UIGraphicsImageRenderer(size: CGSize(width: srcW, height: srcH), format: format).image { ctx in
-            UIColor.clear.setFill()
-            ctx.fill(CGRect(x: 0, y: 0, width: srcW, height: srcH))
-            text.draw(at: CGPoint(x: pad, y: fontSize * 0.15))
-        }
-        guard let cg = source.cgImage else { return nil }
-        let scaledW = max(1, Int((CGFloat(cg.width) * scale).rounded()))
-        let scaledH = cg.height
-        guard let scaled = scaleImage(cg, width: scaledW, height: scaledH),
-              let raw = bitmap(from: scaled) else { return nil }
-        var pixels = raw.pixels
-        let width = raw.width
-        let height = raw.height
-        func ink(_ x: Int, _ y: Int) -> Bool {
-            pixels[(y * width + x) * 4 + 3] > 90
-        }
-        var top = height
-        var bottom = 0
-        var left = width
-        var right = 0
-        for y in 0..<height {
-            for x in 0..<width where ink(x, y) {
-                top = min(top, y)
-                bottom = max(bottom, y)
-                left = min(left, x)
-                right = max(right, x)
-            }
-        }
-        guard bottom > top else { return scaled }
-        let capSpan = bottom - top + 1
-        let bar = max(2, Int((CGFloat(capSpan) * serifBar).rounded()))
-        let limit = CGFloat(capSpan) * serifBridge
-        func bridge(_ y0: Int, _ y1: Int) {
-            var column = [Bool](repeating: false, count: width)
-            for x in 0..<width {
-                for y in y0..<y1 where ink(x, y) {
-                    column[x] = true
-                    break
-                }
-            }
-            var runs: [(Int, Int)] = []
-            var start = -1
-            for x in 0..<width {
-                if column[x] && start < 0 { start = x }
-                if !column[x] && start >= 0 {
-                    runs.append((start, x - 1))
-                    start = -1
-                }
-            }
-            if start >= 0 { runs.append((start, width - 1)) }
-            let solid = runs.filter { $0.1 - $0.0 > 1 }
-            guard solid.count > 1 else { return }
-            for index in 0..<(solid.count - 1) {
-                let gap = solid[index + 1].0 - solid[index].1 - 1
-                if gap <= 0 || CGFloat(gap) >= limit { continue }
-                for y in y0..<y1 {
-                    for x in (solid[index].1 + 1)..<solid[index + 1].0 {
-                        let offset = (y * width + x) * 4
-                        pixels[offset] = 0
-                        pixels[offset + 1] = 0
-                        pixels[offset + 2] = 0
-                        pixels[offset + 3] = 255
-                    }
-                }
-            }
-        }
-        bridge(top, min(height, top + bar))
-        bridge(max(0, bottom - bar + 1), bottom + 1)
-        let inkWidth = max(1, right - left + 1)
-        let wide = Int((CGFloat(inkWidth) * (outerRadius / midRadius)).rounded(.up)) + 4
-        var warped = [UInt8](repeating: 0, count: wide * capSpan * 4)
-        let rByte = UInt8(min(255, max(0, red * 255)))
-        let gByte = UInt8(min(255, max(0, green * 255)))
-        let bByte = UInt8(min(255, max(0, blue * 255)))
-        let aByte = UInt8(min(255, max(0, alpha * 255)))
-        for y in top...bottom {
-            let t = CGFloat(y - top) / CGFloat(max(1, capSpan - 1))
-            let radiusAt = outerRadius + (innerRadius - outerRadius) * t
-            let rowScale = radiusAt / midRadius
-            let rowWidth = max(1, Int((CGFloat(inkWidth) * rowScale).rounded()))
-            let ox = (wide - rowWidth) / 2
-            for x in 0..<rowWidth {
-                let srcX = left + min(inkWidth - 1, Int((CGFloat(x) * CGFloat(inkWidth) / CGFloat(rowWidth)).rounded(.down)))
-                let srcA = pixels[(y * width + srcX) * 4 + 3]
-                if srcA < 40 { continue }
-                let dest = ((y - top) * wide + ox + x) * 4
-                let coverage = Float(min(aByte, srcA)) / 255
-                warped[dest] = UInt8(Float(rByte) * coverage)
-                warped[dest + 1] = UInt8(Float(gByte) * coverage)
-                warped[dest + 2] = UInt8(Float(bByte) * coverage)
-                warped[dest + 3] = min(aByte, srcA)
-            }
-        }
-        return cgImage(pixels: warped, width: wide, height: capSpan)
-    }
-
-    private static func scaleImage(_ image: CGImage, width: Int, height: Int) -> CGImage? {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        let rendered = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { _ in
-            UIImage(cgImage: image).draw(in: CGRect(x: 0, y: 0, width: width, height: height))
-        }
-        return rendered.cgImage
-    }
-
-    private static func bitmap(from image: CGImage) -> (pixels: [UInt8], width: Int, height: Int)? {
-        let width = image.width
-        let height = image.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn = pixels.withUnsafeMutableBytes { raw -> Bool in
-            guard let ctx = CGContext(
-                data: raw.baseAddress,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
-        }
-        guard drawn else { return nil }
-        return (pixels, width, height)
-    }
-
-    private static func cgImage(pixels: [UInt8], width: Int, height: Int) -> CGImage? {
-        let data = Data(pixels)
-        guard let provider = CGDataProvider(data: data as CFData) else { return nil }
-        return CGImage(
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bitsPerPixel: 32,
-            bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-            provider: provider,
-            decode: nil,
-            shouldInterpolate: true,
-            intent: .defaultIntent
+            with: .color(RGB(hex: 0xFFFFFF).color)
         )
     }
 }
