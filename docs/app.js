@@ -40,21 +40,31 @@ const LUMES = [
 
 const ROMANS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
-// Numerals are the v9 Cormorant Garamond Bold setting. Hands are the tower prism.
+// Vector tower numerals. Cap 0.24, outer edge 0.905. Hands are unchanged.
 const CLARK = {
   markCenter: 0.962,
-  minuteMark: 0.016,
-  hourMark: 0.024,
-  numeralCap: 0.216,
-  numeralCenter: 0.809,
-  numeralScale: 0.90,
-  numeralTracking: -0.072,
-  capRatio: 0.625,
+  minuteMark: 0.015,
+  hourMark: 0.022,
+  numeralCap: 0.24,
+  numeralCenter: 0.785,
   hourLength: 0.58,
   minuteLength: 0.80,
   handWidth: 0.086,
   handTail: 0.20,
   nutRadius: 0.016
+};
+
+// Fractions of cap height. Thick strokes are moderate; diagonals that should be light are hairlines.
+const GLYPH = {
+  stem: 0.064,
+  hair: 0.018,
+  thick: 0.10,
+  bar: 0.018,
+  gap: 0.042,
+  over: 0.032,
+  vHalf: 0.32,
+  xHalf: 0.30,
+  wedge: 0.08
 };
 
 // Fractions of cap height. Both stems and diagonals are bold; serifs are short flat slabs.
@@ -422,11 +432,15 @@ function clarkDots(ctx, center, radius, color) {
     ctx.rotate(angle);
     ctx.translate(0, -dist);
     ctx.beginPath();
-    ctx.moveTo(0, -side / 2);
-    ctx.lineTo(side / 2, 0);
-    ctx.lineTo(0, side / 2);
-    ctx.lineTo(-side / 2, 0);
-    ctx.closePath();
+    if (major) {
+      ctx.moveTo(0, -side / 2);
+      ctx.lineTo(side / 2, 0);
+      ctx.lineTo(0, side / 2);
+      ctx.lineTo(-side / 2, 0);
+      ctx.closePath();
+    } else {
+      ctx.rect(-side / 2, -side / 2, side, side);
+    }
     ctx.fill();
     ctx.restore();
   }
@@ -561,22 +575,127 @@ function towerFill(ctx, ring) {
   ctx.fill();
 }
 
+function glyphStroke(x0, y0, x1, y1, width) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = (-dy / len) * width * 0.5;
+  const ny = (dx / len) * width * 0.5;
+  return [[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]];
+}
+
+function glyphBar(x0, x1, y0, y1) {
+  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+}
+
+function glyphI(x) {
+  const h = GLYPH.stem * 0.5;
+  return { polys: [glyphBar(x - h, x + h, 0, 1)], left: x - h, right: x + h };
+}
+
+function glyphV(apex) {
+  const y0 = GLYPH.bar * 0.4;
+  const y1 = 1 - GLYPH.bar * 0.4;
+  return {
+    polys: [
+      glyphStroke(apex, y0, apex - GLYPH.vHalf, y1, GLYPH.thick),
+      glyphStroke(apex, y0, apex + GLYPH.vHalf, y1, GLYPH.hair)
+    ],
+    left: apex - GLYPH.vHalf,
+    right: apex + GLYPH.vHalf,
+    apex
+  };
+}
+
+function glyphX(center) {
+  const y0 = GLYPH.bar * 0.4;
+  const y1 = 1 - GLYPH.bar * 0.4;
+  const left = center - GLYPH.xHalf;
+  const right = center + GLYPH.xHalf;
+  return {
+    polys: [
+      glyphStroke(left, y1, right, y0, GLYPH.thick),
+      glyphStroke(right, y1, left, y0, GLYPH.hair)
+    ],
+    left,
+    right
+  };
+}
+
+function glyphNumeral(parts) {
+  const placed = [];
+  let cursor = 0;
+  parts.forEach((part) => {
+    const piece = part === "I" ? glyphI(0) : part === "V" ? glyphV(0) : glyphX(0);
+    const shift = cursor - piece.left;
+    placed.push({
+      polys: piece.polys.map((ring) => ring.map(([x, y]) => [x + shift, y])),
+      left: piece.left + shift,
+      right: piece.right + shift,
+      apex: piece.apex === undefined ? undefined : piece.apex + shift,
+      kind: part
+    });
+    cursor = piece.right + shift + GLYPH.gap;
+  });
+  const inkLeft = Math.min(...placed.map((piece) => piece.left));
+  const inkRight = Math.max(...placed.map((piece) => piece.right));
+  const left = inkLeft - GLYPH.over;
+  const right = inkRight + GLYPH.over;
+  const polys = placed.flatMap((piece) => piece.polys);
+  polys.push(glyphBar(left, right, 1 - GLYPH.bar, 1));
+  const bottomLeft = placed[0].kind === "V" ? placed[0].apex - 0.1 : left;
+  polys.push(glyphBar(bottomLeft, right, 0, GLYPH.bar));
+  const width = right - left;
+  const mid = left + width / 2;
+  return polys.map((ring) => ring.map(([x, y]) => [x - mid, y]));
+}
+
+const CLARK_PARTS = [
+  ["X", "I", "I"], ["I"], ["I", "I"], ["I", "I", "I"], ["I", "I", "I", "I"],
+  ["V"], ["V", "I"], ["V", "I", "I"], ["V", "I", "I", "I"],
+  ["I", "X"], ["X"], ["X", "I"]
+];
+
+function clarkNumeralPolys(hour) {
+  return glyphNumeral(CLARK_PARTS[hour]);
+}
+
+function clarkNumeralWidth(hour) {
+  const polys = clarkNumeralPolys(hour);
+  let left = Infinity;
+  let right = -Infinity;
+  polys.forEach((ring) => ring.forEach(([x]) => {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+  }));
+  return (right - left) * (1 + GLYPH.wedge);
+}
+
+function clarkDrawNumeral(ctx, hour, cap) {
+  clarkNumeralPolys(hour).forEach((ring) => {
+    ctx.beginPath();
+    ring.forEach(([x, y], index) => {
+      const spread = 1 + GLYPH.wedge * (y - 0.5);
+      const px = x * spread * cap;
+      const py = -y * cap;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill();
+  });
+}
+
 function clarkNumerals(ctx, center, radius, color) {
   const cap = radius * CLARK.numeralCap;
   const baseline = radius * (CLARK.numeralCenter - CLARK.numeralCap / 2);
-  const size = cap / CLARK.capRatio;
   ctx.fillStyle = rgb(color);
-  ctx.font = `700 ${size}px "Cormorant Garamond", "CormorantGaramond-Bold", serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.letterSpacing = `${CLARK.numeralTracking}em`;
   for (let hour = 0; hour < 12; hour += 1) {
     ctx.save();
     ctx.translate(center, center);
     ctx.rotate((hour * 30 * Math.PI) / 180);
     ctx.translate(0, -baseline);
-    ctx.scale(CLARK.numeralScale, 1);
-    ctx.fillText(ROMANS[hour], 0, 0);
+    clarkDrawNumeral(ctx, hour, cap);
     ctx.restore();
   }
 }
@@ -633,13 +752,8 @@ function clarkProject(points, axis) {
 function clarkGeometryReport(radius = 1000) {
   const cap = radius * CLARK.numeralCap;
   const markInner = radius * (CLARK.markCenter - CLARK.hourMark / 2);
-  const probe = document.createElement("canvas").getContext("2d");
-  const size = cap / CLARK.capRatio;
-  probe.font = `700 ${size}px "Cormorant Garamond", "CormorantGaramond-Bold", serif`;
-  probe.letterSpacing = `${CLARK.numeralTracking}em`;
   const boxes = ROMANS.map((label, hour) => {
-    const measured = probe.measureText(label);
-    const width = (measured.actualBoundingBoxLeft + measured.actualBoundingBoxRight) * CLARK.numeralScale;
+    const width = clarkNumeralWidth(hour) * cap;
     const corners = clarkRectCorners(radius * CLARK.numeralCenter, width * 0.46, cap / 2, hour * 30);
     const outer = Math.max(...corners.map(([x, y]) => Math.hypot(x, y)));
     return {
@@ -662,7 +776,7 @@ function clarkGeometryReport(radius = 1000) {
   const cramped = boxes.filter((box) => box.letterRatio < 0.92 || box.minLetter <= 0).map((box) => box.label);
   const outerEdge = CLARK.numeralCenter + CLARK.numeralCap / 2;
   return {
-    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && cap / radius > 0.195 && cap / radius < 0.22,
+    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && cap / radius > 0.22 && cap / radius < 0.26,
     cap: cap / radius,
     center: CLARK.numeralCenter,
     outerEdge,

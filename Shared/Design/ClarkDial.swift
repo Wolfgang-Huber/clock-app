@@ -1,18 +1,13 @@
 import SwiftUI
 
-/// The Clark University tower clock. Numerals are the v9 Cormorant setting.
-/// Hands are a matte charcoal prism with a steel center nut.
+/// The Clark University tower clock. Numerals are vector glyphs with one serif
+/// bar across each numeral. Hands are a matte charcoal prism.
 struct ClarkDial: DialStyle {
     static let id = "clark"
     static let displayName = "Clark"
 
-    private static let romans = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
-    private static let numeralCap: CGFloat = 0.216
-    private static let numeralCenter: CGFloat = 0.809
-    private static let numeralScale: CGFloat = 0.90
-    private static let numeralTracking: CGFloat = -0.072
-    private static let capRatio: CGFloat = 0.625
-    private static let descentRatio: CGFloat = 0.287
+    private static let numeralCap: CGFloat = 0.24
+    private static let numeralCenter: CGFloat = 0.785
 
     func drawFace(in context: inout GraphicsContext, rect: CGRect, spec: DialSpec) {
         let frame = ClarkFrame(rect)
@@ -71,14 +66,18 @@ struct ClarkDial: DialStyle {
     private func squares(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         for index in 0..<60 {
             let major = index % 5 == 0
-            let side = frame.radius * (major ? 0.024 : 0.016)
+            let side = frame.radius * (major ? 0.022 : 0.015)
             let dist = frame.radius * 0.962
             var mark = Path()
-            mark.move(to: CGPoint(x: 0, y: -dist - side / 2))
-            mark.addLine(to: CGPoint(x: side / 2, y: -dist))
-            mark.addLine(to: CGPoint(x: 0, y: -dist + side / 2))
-            mark.addLine(to: CGPoint(x: -side / 2, y: -dist))
-            mark.closeSubpath()
+            if major {
+                mark.move(to: CGPoint(x: 0, y: -dist - side / 2))
+                mark.addLine(to: CGPoint(x: side / 2, y: -dist))
+                mark.addLine(to: CGPoint(x: 0, y: -dist + side / 2))
+                mark.addLine(to: CGPoint(x: -side / 2, y: -dist))
+                mark.closeSubpath()
+            } else {
+                mark.addRect(CGRect(x: -side / 2, y: -dist - side / 2, width: side, height: side))
+            }
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(index) * 6))
@@ -89,23 +88,21 @@ struct ClarkDial: DialStyle {
     private func romans(in context: inout GraphicsContext, frame: ClarkFrame, color: Color) {
         let cap = frame.radius * Self.numeralCap
         let baseline = frame.radius * (Self.numeralCenter - Self.numeralCap / 2)
-        let fontSize = cap / Self.capRatio
-        let lineBottom = baseline - fontSize * Self.descentRatio
-        let font = Font.custom("CormorantGaramond-Bold", size: fontSize)
         for hour in 0..<12 {
             var spun = context
             spun.translateBy(x: frame.center.x, y: frame.center.y)
             spun.rotate(by: .degrees(Double(hour) * 30))
-            spun.translateBy(x: 0, y: -lineBottom)
-            spun.scaleBy(x: Self.numeralScale, y: 1)
-            spun.draw(
-                Text(Self.romans[hour])
-                    .font(font)
-                    .tracking(fontSize * Self.numeralTracking)
-                    .foregroundStyle(color),
-                at: .zero,
-                anchor: .bottom
-            )
+            spun.translateBy(x: 0, y: -baseline)
+            for ring in ClarkVectors.numeral(hour) {
+                var path = Path()
+                for (index, point) in ring.enumerated() {
+                    let spread = 1 + ClarkVectors.wedge * (point.y - 0.5)
+                    let plotted = CGPoint(x: point.x * spread * cap, y: -point.y * cap)
+                    if index == 0 { path.move(to: plotted) } else { path.addLine(to: plotted) }
+                }
+                path.closeSubpath()
+                spun.fill(path, with: .color(color))
+            }
         }
     }
 
@@ -265,6 +262,95 @@ struct ClarkDial: DialStyle {
             Path(ellipseIn: CGRect(x: center.x - nut * 0.32 - glint / 2, y: center.y - nut * 0.36 - glint / 2, width: glint, height: glint)),
             with: .color(RGB(hex: 0xFFFFFF).color)
         )
+    }
+}
+
+/// Vector Roman numerals in cap units. y is 0 at the inner edge and 1 at the outer edge.
+private enum ClarkVectors {
+    static let stem = 0.064
+    static let hair = 0.018
+    static let thick = 0.10
+    static let bar = 0.018
+    static let gap = 0.042
+    static let over = 0.032
+    static let vHalf = 0.32
+    static let xHalf = 0.30
+    static let wedge = 0.08
+
+    private static let parts: [[Character]] = [
+        ["X", "I", "I"], ["I"], ["I", "I"], ["I", "I", "I"], ["I", "I", "I", "I"],
+        ["V"], ["V", "I"], ["V", "I", "I"], ["V", "I", "I", "I"],
+        ["I", "X"], ["X"], ["X", "I"]
+    ]
+
+    static func numeral(_ hour: Int) -> [[CGPoint]] {
+        var placed: [(polys: [[CGPoint]], left: CGFloat, right: CGFloat, apex: CGFloat?, kind: Character)] = []
+        var cursor: CGFloat = 0
+        for part in parts[hour] {
+            let piece = part == "I" ? eye(0) : part == "V" ? vee(0) : ex(0)
+            let shift = cursor - piece.left
+            placed.append((
+                piece.polys.map { $0.map { CGPoint(x: $0.x + shift, y: $0.y) } },
+                piece.left + shift,
+                piece.right + shift,
+                piece.apex.map { $0 + shift },
+                part
+            ))
+            cursor = piece.right + shift + gap
+        }
+        let inkLeft = placed.map(\.left).min() ?? 0
+        let inkRight = placed.map(\.right).max() ?? 0
+        let left = inkLeft - over
+        let right = inkRight + over
+        var polys = placed.flatMap(\.polys)
+        polys.append(rect(left, right, 1 - bar, 1))
+        let bottomLeft = placed[0].kind == "V" ? (placed[0].apex ?? left) - 0.1 : left
+        polys.append(rect(bottomLeft, right, 0, bar))
+        let mid = (left + right) / 2
+        return polys.map { $0.map { CGPoint(x: $0.x - mid, y: $0.y) } }
+    }
+
+    private static func eye(_ x: CGFloat) -> (polys: [[CGPoint]], left: CGFloat, right: CGFloat, apex: CGFloat?) {
+        let half = stem / 2
+        return ([rect(x - half, x + half, 0, 1)], x - half, x + half, nil)
+    }
+
+    private static func vee(_ apex: CGFloat) -> (polys: [[CGPoint]], left: CGFloat, right: CGFloat, apex: CGFloat?) {
+        let y0 = bar * 0.4
+        let y1 = 1 - bar * 0.4
+        return ([
+            stroke(apex, y0, apex - vHalf, y1, thick),
+            stroke(apex, y0, apex + vHalf, y1, hair)
+        ], apex - vHalf, apex + vHalf, apex)
+    }
+
+    private static func ex(_ center: CGFloat) -> (polys: [[CGPoint]], left: CGFloat, right: CGFloat, apex: CGFloat?) {
+        let y0 = bar * 0.4
+        let y1 = 1 - bar * 0.4
+        let left = center - xHalf
+        let right = center + xHalf
+        return ([
+            stroke(left, y1, right, y0, thick),
+            stroke(right, y1, left, y0, hair)
+        ], left, right, nil)
+    }
+
+    private static func stroke(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ width: CGFloat) -> [CGPoint] {
+        let dx = x1 - x0
+        let dy = y1 - y0
+        let len = max(0.0001, hypot(dx, dy))
+        let nx = (-dy / len) * width * 0.5
+        let ny = (dx / len) * width * 0.5
+        return [
+            CGPoint(x: x0 + nx, y: y0 + ny),
+            CGPoint(x: x1 + nx, y: y1 + ny),
+            CGPoint(x: x1 - nx, y: y1 - ny),
+            CGPoint(x: x0 - nx, y: y0 - ny)
+        ]
+    }
+
+    private static func rect(_ x0: CGFloat, _ x1: CGFloat, _ y0: CGFloat, _ y1: CGFloat) -> [CGPoint] {
+        [CGPoint(x: x0, y: y0), CGPoint(x: x1, y: y0), CGPoint(x: x1, y: y1), CGPoint(x: x0, y: y1)]
     }
 }
 
