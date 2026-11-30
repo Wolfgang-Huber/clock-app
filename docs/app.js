@@ -1,6 +1,6 @@
 /* Meridian clock. Geometry matches the iOS dial. No dependencies. */
 const PALETTES = [
-  { id: "white", name: "White", dial: "F4F4F2", edge: "E4E4E1", case: "E6E3DC", marker: "1A1A1A", hand: "161616", second: "2A2A2A", text: "1A1A1A", accent: "111111" },
+  { id: "white", name: "White", dial: "F4F4F2", edge: "E4E4E1", case: "E6E3DC", marker: "2B2B2B", hand: "2B2B2B", second: "2A2A2A", text: "2B2B2B", accent: "111111" },
   { id: "porcelain", name: "Porcelain", dial: "F4EFE6", edge: "E3D8C6", case: "D5C6B0", marker: "2C2824", hand: "1E3348", second: "A33B32", text: "3A342C", accent: "A07D45" },
   { id: "ivory", name: "Ivory", dial: "F7F5EE", edge: "E6E1D4", case: "D9D3C4", marker: "1C1C1C", hand: "222222", second: "8E2F2F", text: "2A2A2A", accent: "8E8A82" },
   { id: "arctic", name: "Arctic", dial: "F3F6F8", edge: "D5E0E6", case: "C3D0D8", marker: "1A2830", hand: "1A2830", second: "C2453A", text: "24343C", accent: "6E8C9A" },
@@ -40,25 +40,55 @@ const LUMES = [
 
 const ROMANS = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
 
-// Fractions of the dial radius. Numeral cap is 0.17, centered at 0.74, so the
-// cap's outer edge is 0.825. Cinzel Bold at that size is wider than the 30°
-// gap between VII and VIII, so the whole run is scaled on x by numeralWidth.
-// That scale is uniform: letter spacing stays even and I, V, X do not stack.
+// Cormorant Garamond SemiBold. Stem is about 0.145 of the cap, with a thick
+// left stroke and a thin right stroke. Cap 0.205 is centered at 0.815 so the
+// outer edge is 0.917 and the wide serifs stay just inside the diamonds at 0.97.
 const CLARK = {
-  markCenter: 0.95,
-  minuteMark: 0.022,
-  hourMark: 0.03,
-  numeralCap: 0.17,
-  numeralCenter: 0.74,
-  numeralWidth: 0.84,
-  hourLength: 0.55,
-  hourWidth: 0.05,
-  minuteLength: 0.82,
-  minuteWidth: 0.04,
-  hubRadius: 0.025,
-  hourTail: 0.045,
-  minuteTail: 0.04
+  markCenter: 0.962,
+  minuteMark: 0.016,
+  hourMark: 0.024,
+  numeralCap: 0.205,
+  numeralCenter: 0.815,
+  numeralScale: 0.85,
+  capRatio: 0.625,
+  hourLength: 0.52,
+  hourWidth: 0.065,
+  minuteLength: 0.74,
+  minuteWidth: 0.05,
+  hubRadius: 0.026,
+  hourTail: 0.04,
+  minuteTail: 0.035
 };
+
+// Fractions of cap height. Both stems and diagonals are bold; serifs are short flat slabs.
+const TOWER = {
+  stem: 0.19,
+  serif: 0.28,
+  serifThick: 0.05,
+  bracket: 0.02,
+  vHalf: 0.26,
+  vThick: 0.16,
+  vSerif: 0.028,
+  xHalf: 0.27,
+  xThick: 0.15,
+  xSerif: 0.06,
+  gap: 0.022
+};
+
+const NUMERAL_PARTS = [
+  ["X", "I", "I"],
+  ["I"],
+  ["I", "I"],
+  ["I", "I", "I"],
+  ["I", "I", "I", "I"],
+  ["V"],
+  ["V", "I"],
+  ["V", "I", "I"],
+  ["V", "I", "I", "I"],
+  ["I", "X"],
+  ["X"],
+  ["X", "I"]
+];
 
 const DEFAULTS = {
   paletteID: "white",
@@ -410,18 +440,19 @@ function clarkMeasure(ctx, radius) {
 }
 
 function clarkNumerals(ctx, center, radius, color) {
-  const measured = clarkMeasure(ctx, radius);
+  const cap = radius * CLARK.numeralCap;
+  const baseline = radius * (CLARK.numeralCenter - CLARK.numeralCap / 2);
+  const size = cap / CLARK.capRatio;
   ctx.fillStyle = rgb(color);
+  ctx.font = `560 ${size}px "Cormorant Garamond", "CormorantGaramond-SemiBold", serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  ctx.letterSpacing = "0px";
-  ctx.font = `700 ${measured.fontSize}px Cinzel`;
   for (let hour = 0; hour < 12; hour += 1) {
     ctx.save();
     ctx.translate(center, center);
     ctx.rotate((hour * 30 * Math.PI) / 180);
-    ctx.translate(0, -measured.baseline);
-    ctx.scale(CLARK.numeralWidth, 1);
+    ctx.translate(0, -baseline);
+    ctx.scale(CLARK.numeralScale, 1);
     ctx.fillText(ROMANS[hour], 0, 0);
     ctx.restore();
   }
@@ -481,14 +512,18 @@ function clarkGeometryReport(radius = 1000) {
   const ctx = canvas.getContext("2d");
   const measured = clarkMeasure(ctx, radius);
   const markInner = radius * (CLARK.markCenter - CLARK.hourMark / 2);
-  const boxes = measured.numerals.map((numeral, hour) => {
-    const width = numeral.width * CLARK.numeralWidth;
-    const corners = clarkRectCorners(radius * CLARK.numeralCenter, width / 2, measured.cap / 2, hour * 30);
+  const probe = document.createElement("canvas").getContext("2d");
+  const size = cap / CLARK.capRatio;
+  probe.font = `560 ${size}px "Cormorant Garamond", "CormorantGaramond-SemiBold", serif`;
+  const boxes = ROMANS.map((label, hour) => {
+    const measured = probe.measureText(label);
+    const width = (measured.actualBoundingBoxLeft + measured.actualBoundingBoxRight) * CLARK.numeralScale;
+    const corners = clarkRectCorners(radius * CLARK.numeralCenter, width * 0.46, cap / 2, hour * 30);
     const outer = Math.max(...corners.map(([x, y]) => Math.hypot(x, y)));
     const letters = [...numeral.label].map((glyph) => ctx.measureText(glyph).width);
     const letterSum = letters.reduce((sum, value) => sum + value, 0);
     return {
-      label: numeral.label,
+      label,
       width,
       outer,
       corners,
@@ -508,8 +543,8 @@ function clarkGeometryReport(radius = 1000) {
   const capRatio = measured.cap / radius;
   const outerEdge = (measured.baseline + measured.cap) / radius;
   return {
-    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && capRatio > 0.16 && capRatio < 0.18,
-    cap: capRatio,
+    ok: overlaps.length === 0 && ringHits.length === 0 && cramped.length === 0 && cap / radius > 0.195 && cap / radius < 0.22,
+    cap: cap / radius,
     center: CLARK.numeralCenter,
     outerEdge,
     markCenter: CLARK.markCenter,
@@ -542,17 +577,15 @@ function lanceHand(ctx, center, radius, degrees, length, width, tail, color, glo
 }
 
 function lancePath(ctx, length, width, tail) {
-  const blunt = Math.max(width * 0.9, length * 0.08);
+  const point = Math.min(width * 0.42, length * 0.05);
   ctx.beginPath();
   ctx.moveTo(0, -length);
-  ctx.lineTo(width * 0.32, -length + blunt);
-  ctx.lineTo(width * 0.48, -length * 0.22);
-  ctx.lineTo(width * 0.50, 0);
-  ctx.lineTo(width * 0.32, tail);
-  ctx.lineTo(-width * 0.32, tail);
-  ctx.lineTo(-width * 0.50, 0);
-  ctx.lineTo(-width * 0.48, -length * 0.22);
-  ctx.lineTo(-width * 0.32, -length + blunt);
+  ctx.lineTo(width * 0.36, -length + point);
+  ctx.lineTo(width / 2, -length + point * 1.7);
+  ctx.lineTo(width / 2, tail);
+  ctx.lineTo(-width / 2, tail);
+  ctx.lineTo(-width / 2, -length + point * 1.7);
+  ctx.lineTo(-width * 0.36, -length + point);
   ctx.closePath();
 }
 
@@ -1286,7 +1319,7 @@ bind();
 showHint();
 requestWakeLock();
 
-const clarkFontReady = new FontFace("Cinzel", "url(fonts/Cinzel-Bold.ttf)", { weight: "700", style: "normal" })
+const clarkFontReady = new FontFace("Cormorant Garamond", "url(fonts/CormorantGaramond-SemiBold.ttf)", { weight: "560", style: "normal" })
   .load()
   .then((face) => {
     document.fonts.add(face);
