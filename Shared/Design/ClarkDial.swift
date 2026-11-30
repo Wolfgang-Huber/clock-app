@@ -96,8 +96,7 @@ struct ClarkDial: DialStyle {
             for ring in ClarkVectors.numeral(hour) {
                 var path = Path()
                 for (index, point) in ring.enumerated() {
-                    let spread = 1 + ClarkVectors.wedge * (point.y - 0.5)
-                    let plotted = CGPoint(x: point.x * spread * cap, y: -point.y * cap)
+                    let plotted = CGPoint(x: point.x * cap, y: -point.y * cap)
                     if index == 0 { path.move(to: plotted) } else { path.addLine(to: plotted) }
                 }
                 path.closeSubpath()
@@ -267,15 +266,15 @@ struct ClarkDial: DialStyle {
 
 /// Vector Roman numerals in cap units. y is 0 at the inner edge and 1 at the outer edge.
 private enum ClarkVectors {
-    static let stem = 0.064
-    static let hair = 0.018
-    static let thick = 0.10
-    static let bar = 0.018
-    static let gap = 0.042
-    static let over = 0.032
-    static let vHalf = 0.32
-    static let xHalf = 0.30
-    static let wedge = 0.08
+    static let stem = 0.13
+    static let hair = 0.035
+    static let thick = 0.13
+    static let bar = 0.045
+    static let gap = 0.028
+    static let over = 0.04
+    static let vHalf = 0.34
+    static let xHalf = 0.32
+    static let wedge = 0.06
 
     private static let parts: [[Character]] = [
         ["X", "I", "I"], ["I"], ["I", "I"], ["I", "I", "I"], ["I", "I", "I", "I"],
@@ -335,22 +334,28 @@ private enum ClarkVectors {
         ], left, right, nil)
     }
 
+    private static func wedged(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        CGPoint(x: x * (1 + wedge * (y - 0.5)), y: y)
+    }
+
     private static func stroke(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ width: CGFloat) -> [CGPoint] {
-        let dx = x1 - x0
-        let dy = y1 - y0
+        let a = wedged(x0, y0)
+        let b = wedged(x1, y1)
+        let dx = b.x - a.x
+        let dy = b.y - a.y
         let len = max(0.0001, hypot(dx, dy))
         let nx = (-dy / len) * width * 0.5
         let ny = (dx / len) * width * 0.5
         return [
-            CGPoint(x: x0 + nx, y: y0 + ny),
-            CGPoint(x: x1 + nx, y: y1 + ny),
-            CGPoint(x: x1 - nx, y: y1 - ny),
-            CGPoint(x: x0 - nx, y: y0 - ny)
+            CGPoint(x: a.x + nx, y: a.y + ny),
+            CGPoint(x: b.x + nx, y: b.y + ny),
+            CGPoint(x: b.x - nx, y: b.y - ny),
+            CGPoint(x: a.x - nx, y: a.y - ny)
         ]
     }
 
     private static func rect(_ x0: CGFloat, _ x1: CGFloat, _ y0: CGFloat, _ y1: CGFloat) -> [CGPoint] {
-        [CGPoint(x: x0, y: y0), CGPoint(x: x1, y: y0), CGPoint(x: x1, y: y1), CGPoint(x: x0, y: y1)]
+        [wedged(x0, y0), wedged(x1, y0), wedged(x1, y1), wedged(x0, y1)]
     }
 }
 

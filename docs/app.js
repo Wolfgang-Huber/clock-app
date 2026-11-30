@@ -56,15 +56,15 @@ const CLARK = {
 
 // Fractions of cap height. Thick strokes are moderate; diagonals that should be light are hairlines.
 const GLYPH = {
-  stem: 0.064,
-  hair: 0.018,
-  thick: 0.10,
-  bar: 0.018,
-  gap: 0.042,
-  over: 0.032,
-  vHalf: 0.32,
-  xHalf: 0.30,
-  wedge: 0.08
+  stem: 0.13,
+  hair: 0.035,
+  thick: 0.13,
+  bar: 0.045,
+  gap: 0.028,
+  over: 0.04,
+  vHalf: 0.34,
+  xHalf: 0.32,
+  wedge: 0.06
 };
 
 // Fractions of cap height. Both stems and diagonals are bold; serifs are short flat slabs.
@@ -575,17 +575,23 @@ function towerFill(ctx, ring) {
   ctx.fill();
 }
 
+function glyphWedge(x, y) {
+  return [x * (1 + GLYPH.wedge * (y - 0.5)), y];
+}
+
 function glyphStroke(x0, y0, x1, y1, width) {
-  const dx = x1 - x0;
-  const dy = y1 - y0;
+  const [ax, ay] = glyphWedge(x0, y0);
+  const [bx, by] = glyphWedge(x1, y1);
+  const dx = bx - ax;
+  const dy = by - ay;
   const len = Math.hypot(dx, dy) || 1;
   const nx = (-dy / len) * width * 0.5;
   const ny = (dx / len) * width * 0.5;
-  return [[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]];
+  return [[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]];
 }
 
 function glyphBar(x0, x1, y0, y1) {
-  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  return [glyphWedge(x0, y0), glyphWedge(x1, y0), glyphWedge(x1, y1), glyphWedge(x0, y1)];
 }
 
 function glyphI(x) {
@@ -668,18 +674,15 @@ function clarkNumeralWidth(hour) {
     left = Math.min(left, x);
     right = Math.max(right, x);
   }));
-  return (right - left) * (1 + GLYPH.wedge);
+  return right - left;
 }
 
 function clarkDrawNumeral(ctx, hour, cap) {
   clarkNumeralPolys(hour).forEach((ring) => {
     ctx.beginPath();
     ring.forEach(([x, y], index) => {
-      const spread = 1 + GLYPH.wedge * (y - 0.5);
-      const px = x * spread * cap;
-      const py = -y * cap;
-      if (index === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+      if (index === 0) ctx.moveTo(x * cap, -y * cap);
+      else ctx.lineTo(x * cap, -y * cap);
     });
     ctx.closePath();
     ctx.fill();
